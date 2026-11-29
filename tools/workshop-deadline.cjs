@@ -2,6 +2,28 @@
 // R23: deadline only; dates are conditional forecasts, never work orders.
 const valid=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
 const shift=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+// R23: provisional calendar-day design. Explicit per-demand evidence wins;
+// a supplied configuration must match the forecast version. Missing fields
+// in an explicit override are not silently repaired with the default.
+function resolveWorkshopBuffer(s={}){
+ const own=k=>Object.prototype.hasOwnProperty.call(s,k);
+ const str=x=>typeof x==='string'&&x.trim().length>0;
+ const days=x=>Number.isSafeInteger(x)&&x>=0&&x<=3650;
+ const held=()=>({status:'held',reason:'組替から搬出までの余裕未確認'});
+ const ok=(n,basis,source)=>({status:'resolved',preDispatchDays:n,bufferBasis:basis,bufferSource:source,bufferUnit:'calendar-days'});
+ if(own('preDispatchDays')||own('bufferBasis')){
+  return days(s.preDispatchDays)&&str(s.bufferBasis)?ok(s.preDispatchDays,s.bufferBasis,'explicit-demand'):held();
+ }
+ const cfg=s.workshopBufferSettings;
+ if(cfg===undefined)return ok(5,'R23 本人承認の暫定初期値5日／暦日扱いは設計案','provisional-default');
+ const stand=String(s.stand);
+ if(!cfg||typeof cfg!=='object'||Array.isArray(cfg)||!str(s.snapshotId)||!str(s.sourceRevision)||cfg.snapshotId!==s.snapshotId||cfg.sourceRevision!==s.sourceRevision||!str(cfg.basis)||cfg.unit!=='calendar-days'||!/^([2-9]|1[0-7])$/.test(stand))return held();
+ const overrides=cfg.byStand===undefined?{}:cfg.byStand;
+ if(!overrides||typeof overrides!=='object'||Array.isArray(overrides)||Object.entries(overrides).some(([k,n])=>!/^([2-9]|1[0-7])$/.test(k)||!days(n))||(cfg.defaultDays!==undefined&&!days(cfg.defaultDays)))return held();
+ if(Object.prototype.hasOwnProperty.call(overrides,stand))return ok(overrides[stand],cfg.basis,'stand-setting');
+ if(cfg.defaultDays!==undefined)return ok(cfg.defaultDays,cfg.basis,'common-setting');
+ return ok(5,'R23 本人承認の暫定初期値5日／暦日扱いは設計案','provisional-default');
+}
 function previewWorkshopDeadline(s={}){
  const out={forecastOnly:true,workDate:null,operationAuthorized:false,actualCompletion:false,assemblyDeadline:null,dispatchDeadline:null,oldReserveRetained:true,warnings:[]};
  const fail=x=>({...out,status:'held',warnings:[x]});
@@ -16,8 +38,11 @@ function previewWorkshopDeadline(s={}){
  }else{
  if(!valid(s.asOf)||!valid(s.inboundRequiredBy)||!Number.isInteger(s.leadDays)||s.leadDays<=0||typeof s.leadBasis!=='string'||!s.leadBasis.trim()||typeof s.needBasis!=='string'||!s.needBasis.trim())return fail('搬入必要日・LT根拠未確認');
  out.dispatchDeadline=shift(s.inboundRequiredBy,-s.leadDays);
- if(!Number.isInteger(s.preDispatchDays)||s.preDispatchDays<0||typeof s.bufferBasis!=='string'||!s.bufferBasis.trim())return fail('組替から搬出までの余裕未確認');
- out.assemblyDeadline=shift(out.dispatchDeadline,-s.preDispatchDays);
+ const buffer=resolveWorkshopBuffer(s);
+ if(buffer.status!=='resolved')return fail(buffer.reason);
+ const {status:bufferStatus,...bufferEvidence}=buffer;
+ Object.assign(out,bufferEvidence);
+ out.assemblyDeadline=shift(out.dispatchDeadline,-buffer.preDispatchDays);
  if(valid(s.nextExchangeDeadline)&&s.nextExchangeDeadline<out.assemblyDeadline)out.assemblyDeadline=s.nextExchangeDeadline;
  if(!valid(s.nextExchangeDeadline))return fail('次回交換期限未確認');
  }
@@ -30,4 +55,4 @@ function previewWorkshopDeadline(s={}){
  if(!candidates.length)return fail('期限内の同日引継ぎ可能枠未確認');
  return {...out,status:'conditional-deadline',earliestPossibleDate:from,oldRollId:old[0].rollId,targetRollId:t.rollId,receiptKind:t.receiptKind,workDayCandidateCount:candidates.length};
 }
-module.exports={previewWorkshopDeadline};
+module.exports={previewWorkshopDeadline,resolveWorkshopBuffer};
