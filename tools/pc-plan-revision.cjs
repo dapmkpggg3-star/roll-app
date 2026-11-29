@@ -97,6 +97,20 @@ function previewPcPlanRevision(previous,next,{changedMonth,archiveId,workshopBuf
   const n=candidate.ledger?.entries.find(x=>x.key===e.key);
   if(!n||n.status!=='actual'||n.date!==e.date)held.push({reason:'新版集計から確定実績消失',key:e.key});
  }
+ // A delayed open return must not silently disappear or revert to standard LT.
+ // A confirmed actual closes the same event. A different forecast needs fresh
+ // evidence for the same physical generation and unchanged dispatch.
+ for(const e of prior.ledger?.entries||[]){
+  if(e.kind!=='rework-inbound'||e.status!=='forecast')continue;
+  const old=(e.evidence||[]).filter(q=>q.status==='forecast'&&Number.isSafeInteger(q.delayDays)&&q.delayDays>0);
+  if(!old.length)continue;
+  const n=candidate.ledger?.entries.find(x=>x.key===e.key);
+  if(n?.status==='actual')continue;
+  const fresh=(n?.evidence||[]).filter(q=>q.status==='forecast'&&Number.isSafeInteger(q.delayDays)&&q.delayDays>0&&str(q.delayBasis));
+  if(n?.status!=='forecast'||!fresh.length||old.some(q=>!str(q.generation)||!day(q.dispatchDate))||fresh.some(q=>!old.some(o=>o.generation===q.generation&&o.dispatchDate===q.dispatchDate))||old.some(o=>!fresh.some(q=>o.generation===q.generation&&o.dispatchDate===q.dispatchDate))){
+   held.push({reason:'未搬入遅延根拠の消失・個体回次照合必要',key:e.key,previousForecastDate:e.date});
+  }
+ }
  out.archive={archiveId,sourceRevision:previous.sourceRevision,snapshotId:previous.snapshotId,input:copy(previous),annual:copy(prior),purchaseWarnings:copy(oldWarning),workshopBufferVersion:copy(oldBuffer),storageVerified:false};
  out.previousPreview=copy(prior);
  if(held.length)return out;
