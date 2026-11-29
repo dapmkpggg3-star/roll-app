@@ -3,6 +3,7 @@
 // The storage adapter must persist archive and version identity before adoption.
 const {previewPcStandYear}=require('./pc-stand-year-matrix.cjs');
 const {previewPcPurchaseWarnings}=require('./pc-purchase-warning.cjs');
+const {resolveWorkshopBuffer}=require('./workshop-deadline.cjs');
 const str=x=>typeof x==='string'&&x.trim().length>0;
 const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
 const month=x=>typeof x==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x);
@@ -35,10 +36,21 @@ function orders(i,held,label){
  }
  return m;
 }
+// Persistable settings evidence is separate from calculated events and actuals.
+function previewWorkshopBufferVersion(input){
+ const rows=Array.from({length:16},(_,i)=>{
+  const stand=String(i+2),r=resolveWorkshopBuffer({stand,snapshotId:input.snapshotId,sourceRevision:input.sourceRevision,workshopBufferSettings:input.workshopBufferSettings});
+  return {stand,...r};
+ });
+ return {snapshotId:input.snapshotId,sourceRevision:input.sourceRevision,settings:input.workshopBufferSettings===undefined?null:copy(input.workshopBufferSettings),rows,valid:rows.every(r=>r.status==='resolved'),forecastOnly:true};
+}
 function previewPcPlanRevision(previous,next,{changedMonth,archiveId}={}){
  const out={eligibleForPreview:false,held:[],archive:null,nextPreview:null,previousPreview:null,complete:false,writeAllowed:false,operationAuthorized:false};
  if(!valid(previous)||!valid(next)||!str(archiveId)||!month(changedMonth)){out.held.push({reason:'計画版・差替月・保護対象未確認'});return out;}
  const held=out.held;
+ const oldBuffer=previewWorkshopBufferVersion(previous),newBuffer=previewWorkshopBufferVersion(next);
+ if(!oldBuffer.valid)held.push({reason:'旧版工作準備余裕設定未確認'});
+ if(!newBuffer.valid)held.push({reason:'新版工作準備余裕設定未確認'});
  if(previous.snapshotId===next.snapshotId||previous.sourceRevision===next.sourceRevision||next.asOf<previous.asOf||previous.startMonth!==next.startMonth||previous.fiscalYear!==next.fiscalYear)held.push({reason:'新旧版識別・年度・基準日不整合'});
  if(changedMonth<previous.asOf.slice(0,7))held.push({reason:'過去月差替は自動適用せず要確認'});
  const oldActual=actualGroups(previous,held,'旧版'),newActual=actualGroups(next,held,'新版');
@@ -67,10 +79,10 @@ function previewPcPlanRevision(previous,next,{changedMonth,archiveId}={}){
   const n=candidate.ledger?.entries.find(x=>x.key===e.key);
   if(!n||n.status!=='actual'||n.date!==e.date)held.push({reason:'新版集計から確定実績消失',key:e.key});
  }
- out.archive={archiveId,sourceRevision:previous.sourceRevision,snapshotId:previous.snapshotId,input:copy(previous),annual:copy(prior),purchaseWarnings:copy(oldWarning),storageVerified:false};
+ out.archive={archiveId,sourceRevision:previous.sourceRevision,snapshotId:previous.snapshotId,input:copy(previous),annual:copy(prior),purchaseWarnings:copy(oldWarning),workshopBufferVersion:copy(oldBuffer),storageVerified:false};
  out.previousPreview=copy(prior);
  if(held.length)return out;
- out.eligibleForPreview=true;out.nextPreview={annual:candidate,purchaseWarnings:newWarning,sourceRevision:next.sourceRevision,snapshotId:next.snapshotId,changedMonth};
+ out.eligibleForPreview=true;out.nextPreview={annual:candidate,purchaseWarnings:newWarning,sourceRevision:next.sourceRevision,snapshotId:next.snapshotId,changedMonth,workshopBufferVersion:copy(newBuffer),workshopBufferAppliedToCirculationVerified:false};
  return out;
 }
-module.exports={previewPcPlanRevision};
+module.exports={previewPcPlanRevision,previewWorkshopBufferVersion};
