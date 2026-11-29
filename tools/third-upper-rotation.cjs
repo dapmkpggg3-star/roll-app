@@ -1,5 +1,6 @@
 'use strict';
 // R01/R11/R12/R21: second disposition and third rotation, never actual receipt.
+const {resolveReworkDelay}=require('./rework-delay-evidence.cjs');
 const {previewSecondUpperCycle}=require('./conditional-second-upper-cycle.cjs');
 const {previewUpperSequence}=require('./repeated-upper-caliber.cjs');
 const {assessDiameterLife}=require('./annual-diameter-gate.cjs');
@@ -52,8 +53,10 @@ function forecastDisposition(s,role,evidence,event,handover,dispatch,priorCycles
  if(ov!==undefined&&(!ov||String(ov.stand)!==k||!Number.isInteger(ov.days)||ov.days<=0||!str(ov.basis)||ov.sourceRevision!==s.sourceRevision))return {...base,reason:'改削LT根拠未確認'};
  const n=ov===undefined?api.provisionalReworkCalendarDays(k):ov.days;
  if(!Number.isInteger(n)||n<=0)return {...base,reason:'改削LT未確認'};
- const inbound=api.addDays(dispatch.date,n);
- return {...base,status:'conditional-rework',rework:{cycleId:dispatch.cycleId,dispatchDate:dispatch.date,leadDays:n,expectedInboundDate:inbound,plannedReworkCostMonth:inbound.slice(0,7),forecastDiameterMm:life.nextDiameter,actualInboundDate:null,receiptConfirmed:false,basis:dispatch.basis}};
+ const timing=resolveReworkDelay(s,dispatch,n);
+ if(timing.status!=='resolved')return {...base,reason:timing.reason};
+ const inbound=timing.expectedInboundDate;
+ return {...base,status:'conditional-rework',rework:{cycleId:dispatch.cycleId,dispatchDate:dispatch.date,leadDays:n,expectedInboundDate:inbound,plannedReworkCostMonth:inbound.slice(0,7),forecastDiameterMm:life.nextDiameter,actualInboundDate:null,receiptConfirmed:false,basis:dispatch.basis,...timing.fields}};
 }
 function previewThirdUpperRotation(input,api){
  const s=input||{},second=previewSecondUpperCycle(s,api),dispositions=[],held=[],projectedRoles=[],third=null;
