@@ -12,21 +12,26 @@ function previewPcCirculationEvents(s={}){
  const tag={snapshotId:s.snapshotId,sourceRevision:s.sourceRevision};
  for(const e of s.actualEvents){if(!same(s,e)||e.status!=='actual'){held.push({reason:'実績入力の出典・区分未確認'});continue;}events.push({...e});}
  // Preserve upstream flags as evidence, not as verified current spare counts.
- const collectHold=(h,source,depth=0)=>{
+ const collectHold=(h,source,depth=0,parentExchangeDate=null)=>{
   if(!h||typeof h!=='object'||depth>8){held.push({source,reason:'警告詳細未確認'});return;}
   const row={source,reason:str(h.reason)?h.reason:'循環保留',stand:h.stand??null,forecastOnly:true};
   if(typeof h.requiredExchange==='boolean'||h.requiredExchange===null)row.requiredExchange=h.requiredExchange;
   if(typeof h.oldReserveRetained==='boolean')row.oldReserveRetained=h.oldReserveRetained;
+  if(typeof h.oldPhysicalRetained==='boolean')row.oldPhysicalRetained=h.oldPhysicalRetained;
+  if(typeof h.requiredWorkshop==='boolean')row.requiredWorkshop=h.requiredWorkshop;
   if(day(h.exchangeDate))row.exchangeDate=h.exchangeDate;
+  else if(day(parentExchangeDate))row.exchangeDate=parentExchangeDate;
   if(day(h.date))row.date=h.date;
   if(str(h.demandId))row.demandId=h.demandId;
   if(Array.isArray(h.warnings))row.warnings=h.warnings.filter(str);
   if(row.requiredExchange===true)row.exchangeStatus='交換需要あり・未成立';
   else if(row.requiredExchange===null)row.exchangeStatus='交換需要の判定未確認';
-  if(row.oldReserveRetained===true)row.spareStatus='旧予備保持の予測根拠あり・現物別確認';
-  else if(row.oldReserveRetained===false)row.spareStatus='旧予備保持未成立または未確認・現物照合';
+  if(row.oldReserveRetained===true)row.spareStatus='使用可能旧予備保持の予測根拠あり・現物別確認';
+  else if(row.oldReserveRetained===false)row.spareStatus=row.oldPhysicalRetained===true?'物理組込保持見込み・使用可能予備の保持未成立または未確認・現物照合':'旧予備保持未成立または未確認・現物照合';
+  else if(row.oldPhysicalRetained===true)row.spareStatus='物理組込保持見込み・使用可否未確認';
   held.push(row);
-  if(Array.isArray(h.details))for(const d of h.details)collectHold(d,source+'/detail',depth+1);
+  if(Array.isArray(h.details))for(const d of h.details)collectHold(d,source+'/detail',depth+1,row.exchangeDate);
+  if(Array.isArray(h.workshopDetails))for(const d of h.workshopDetails)collectHold(d,source+'/workshop-detail',depth+1,row.exchangeDate);
  };
  const visit=(node,source)=>{
   if(!node)return;
