@@ -1,6 +1,7 @@
 'use strict';
 // Anonymous, read-only revision gate; never overwrites the previous snapshot.
 // The storage adapter must persist archive and version identity before adoption.
+const {previewInflightRework}=require('./inflight-rework.cjs');
 const {previewPcStandYear}=require('./pc-stand-year-matrix.cjs');
 const {previewPcPurchaseWarnings}=require('./pc-purchase-warning.cjs');
 const {resolveWorkshopBuffer}=require('./workshop-deadline.cjs');
@@ -80,6 +81,22 @@ function previewPcPlanRevision(previous,next,{changedMonth,archiveId,workshopBuf
   const old=oldActual.get(key)||[];
   for(const e of es)if(!old.some(n=>canon(fact(n))===canon(fact(e)))&&e.date<=previous.asOf)held.push({reason:'過去実績追加・訂正は別途承認',key});
  }
+ // Actual dispatch facts are separate from return forecasts and survive receipt.
+ const dispatches=(input,label)=>{
+  const map=new Map();
+  if(input.inflightReworks!==undefined&&!Array.isArray(input.inflightReworks)){held.push({reason:label+'既搬出入力形式未確認'});return map;}
+  for(const r of input.inflightReworks||[]){
+   const f=previewInflightRework(input,r).dispatchFact;
+   if(!f){held.push({reason:label+'実搬出根拠未確認'});continue;}
+   const key=JSON.stringify([f.stand,f.rollId,f.cycleId]);
+   if(map.has(key)){held.push({reason:label+'実搬出回次重複',key});continue;}
+   map.set(key,f);
+  }
+  return map;
+ };
+ const oldDispatch=dispatches(previous,'旧版'),newDispatch=dispatches(next,'新版');
+ for(const [key,f] of oldDispatch)if(!newDispatch.has(key)||canon(newDispatch.get(key))!==canon(f))held.push({reason:'確定搬出実績の消失・変更',key});
+ for(const [key,f] of newDispatch)if(!oldDispatch.has(key)&&f.date<=previous.asOf)held.push({reason:'過去搬出実績追加・訂正は別途承認',key});
  const oldOrders=orders(previous,held,'旧版'),newOrders=orders(next,held,'新版');
  for(const [key,a] of oldOrders){
   const b=newOrders.get(key);

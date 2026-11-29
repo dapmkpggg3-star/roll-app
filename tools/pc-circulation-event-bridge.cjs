@@ -1,5 +1,6 @@
 'use strict';
 // R14/R15/R21/R22: consume explicit conditional circulation outputs, not raw role guesses.
+const {previewInflightRework}=require('./inflight-rework.cjs');
 const {previewPcEventMonths}=require('./pc-event-month-ledger.cjs');
 const str=x=>typeof x==='string'&&x.trim().length>0;
 const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
@@ -83,7 +84,14 @@ function previewPcCirculationEvents(s={}){
   visit(root,pre);
   if(root.periodComplete!==true)held.push({source:pre,reason:'期間内の全循環未確認'});
  }
+ const inflight=[];
+ if(s.inflightReworks!==undefined&&!Array.isArray(s.inflightReworks))held.push({reason:'既搬出入力形式未確認'});
+ for(const r of Array.isArray(s.inflightReworks)?s.inflightReworks:[]){
+  const result=previewInflightRework(s,r);inflight.push(result);
+  if(result.event)events.push(result.event);
+  for(const reason of result.warnings)held.push({source:'actual-dispatch-inflight',reason,stand:r?.stand??null,rollId:r?.rollId??null,cycleId:r?.cycleId??null,dispatchDate:result.dispatchFact?.date??null,requiredExchangeDate:result.requiredExchangeDate??null,oldReserveRetained:result.oldReserveRetained??null});
+ }
  const ledger=previewPcEventMonths({...s,events});
- return {...base,ledger,held:[...held,...ledger.held]};
+ return {...base,ledger,inflight,held:[...held,...ledger.held]};
 }
 module.exports={previewPcCirculationEvents};
