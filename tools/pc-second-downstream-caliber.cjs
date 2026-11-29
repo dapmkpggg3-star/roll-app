@@ -11,13 +11,13 @@ const copy=x=>JSON.parse(JSON.stringify(x)),str=x=>typeof x==='string'&&x.trim()
 const id=(r,n)=>JSON.stringify([String(r.stand),r.rollId,r.generation,n]);
 const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
 function previewSecondDownstreamCaliber(x={},s={},api){
- const first=previewFirstSharedCheckpoint(x,api),c=first.checkpoint,held=[],production=[],events=[],demands=[],allocations=[];
- const base={first,held,production,events,demands,allocations,calendar:copy(c?.calendar||[]),forecastOnly:true,actualCompletion:false,continuationReady:false,periodComplete:false,operationAuthorized:false,writeAllowed:false};
+ const first=previewFirstSharedCheckpoint(x,api),c=first.checkpoint,held=[],production=[],events=[],demands=[],allocations=[],sizeChanges=[];
+ const base={first,held,production,events,demands,allocations,sizeChanges,calendar:copy(c?.calendar||[]),forecastOnly:true,actualCompletion:false,continuationReady:false,periodComplete:false,operationAuthorized:false,writeAllowed:false};
  const same=q=>q&&q.snapshotId===x.snapshotId&&q.sourceRevision===x.sourceRevision&&str(q.basis);
- const fail=(reason,extra={})=>{held.push({reason,...extra});return {...base,endingUsage:usage,endingSelection:selection};};
- let usage=copy(c?.endingUsage||[]),selection=copy(c?.endingSelection||{}),lastProduction=c?.sourceThroughDate;
+ const fail=(reason,extra={})=>{held.push({reason,...extra});return {...base,endingUsage:usage,endingSelection:selection,endingSize:path?.size??null};};
+ let usage=copy(c?.endingUsage||[]),selection=copy(c?.endingSelection||{}),lastProduction=c?.sourceThroughDate,path=copy(x.pathline??null);
  if(!c||!same(s)||s.anonymousOnly!==true||s.sourceThroughDate!==c.sourceThroughDate||!day(s.throughDate)||!Array.isArray(s.days)||!Array.isArray(s.slots))return fail('初回・後続版・期間未確認');
- const cursor=api.addDays(c.sourceThroughDate,1),path=x.pathline,max=s.maxCaliberBatches===undefined?1:s.maxCaliberBatches;
+ const cursor=api.addDays(c.sourceThroughDate,1),max=s.maxCaliberBatches===undefined?1:s.maxCaliberBatches;
  if(!Number.isSafeInteger(max)||max<1||max>1000)return fail('反復上限未確認');
  if(!s.days.length||s.days.some((d,i)=>!same(d)||d.date!==api.addDays(cursor,i)||d.dateRowVerified!==true||d.recordKind!=='plan'||!Number.isFinite(d.productionAmount)||d.productionAmount<0)||s.days.at(-1).date!==s.throughDate)return fail('後続日別計画欠損・重複');
  const ctx=()=>({...path,onlineRows:c.endingOnline,usageRows:usage,selection});
@@ -26,7 +26,25 @@ function previewSecondDownstreamCaliber(x={},s={},api){
  if(stands.some(k=>{const m=resolveOnlineCaliberMaster(ctx(),k);return m.status!=='resolved'||m.calibers.some(z=>z.runs===null||z.available===null);}))return fail('全個体世代別の直数・使用可否未確認');
  for(const d of s.days){
   if(d.productionAmount===0){if(d.productionByTeam&&['A','B'].some(k=>d.productionByTeam[k]!=null&&d.productionByTeam[k]!==0))return fail('停止日の班別生産量矛盾',{date:d.date});continue;}
-  if(d.size!==path.size||d.grade!==path.grade)return fail('サイズ・鋼種変更の別工程が必要',{date:d.date,requiredExchange:null});
+  if(d.size!==path.size||d.grade!==path.grade){
+   const req=s.sizeChange;
+   if(sizeChanges.length||!same(req)||req.fromSize!==path.size||req.toSize!==d.size||!['D10','D13'].includes(d.size)||req.fromSize===req.toSize||req.grade!==path.grade||d.grade!==path.grade||req.resumeDate!==d.date||req.noProductionConfirmed!==true||!req.selection||Object.keys(req.selection).sort().join(',')!==stands.join(',')||!req.onlineIdentities||stands.some(k=>{const o=c.endingOnline.find(z=>z.stand===k);return !o||req.onlineIdentities[k]!==JSON.stringify([k,o.rollId,o.generation]);}))return fail('サイズ・鋼種変更の別工程が必要',{date:d.date,requiredExchange:null});
+   const earliest=api.addDays(lastProduction,1),latest=api.addDays(d.date,-1);
+   const demand={snapshotId:x.snapshotId,sourceRevision:x.sourceRevision,basis:req.basis,id:'down-size-'+d.date,stands:stands.slice(),workType:'sizeChange',size:d.size,requiredExchange:true,earliestDate:earliest,latestDate:latest,latestMinute:1440,deadlineBasis:'size-change:'+path.size+'>'+d.size+':'+d.date};
+   demands.push(demand);
+   const stop=s.days.filter(z=>z.date>=earliest&&z.date<=latest);
+   if(!stop.length||stop.some(z=>z.productionAmount!==0||z.productionByTeam&&['A','B'].some(k=>z.productionByTeam[k]!=null&&z.productionByTeam[k]!==0)))return fail('サイズ替連続停止未確認',{date:d.date,requiredExchange:true});
+   const nextPath={...path,size:d.size},nextSelection=copy(req.selection);
+   const trial=previewLinked1217({...nextPath,onlineRows:c.endingOnline,usageRows:usage,selection:nextSelection},api),fit=trial.searchComplete&&trial.candidates.find(z=>z.changeCount===0&&z.remainingRuns>=1);
+   if(!fit)return fail('サイズ替後の個体・全パスライン・残直未成立',{date:d.date,requiredExchange:true,issues:trial.issues});
+   const slots=s.slots.filter(t=>same(t)&&t.date>=earliest&&t.date<=latest&&stop.some(z=>z.date===t.date)&&t.eligibility?.some(e=>e.demandId===demand.id&&typeof e.redPassIncluded==='boolean'&&str(e.redPassBasis)));
+   const plan=previewSharedLineCapacity({...s,asOf:cursor,slots,demands:[demand]},api),a=plan.allocations[0];
+   if(plan.unresolved.length||plan.allocations.length!==1)return fail('サイズ替停止枠・赤通し根拠未成立',{date:d.date,requiredExchange:true,plan});
+   const cal=reserveRecurrenceBatch({snapshotId:x.snapshotId,sourceRevision:x.sourceRevision,calendarVerified:true,calendarBasis:'size change and prior rolling intervals',existing:base.calendar,candidates:[{snapshotId:x.snapshotId,sourceRevision:x.sourceRevision,basis:a.slotBasis,id:JSON.stringify(['down-size',a.id,a.slotId]),area:'rolling',date:a.date,startMinute:a.startMinute,endMinute:a.endMinute}]});
+   if(!cal.accepted)return fail('サイズ替共通枠競合',{date:d.date,requiredExchange:true,details:cal.held});
+   sizeChanges.push({date:a.date,resumeDate:d.date,fromSize:path.size,toSize:d.size,oldSelection:copy(selection),newSelection:nextSelection,checks:copy(fit.checks),allocation:copy(a),forecastOnly:true,actualCompletion:false,rollChanged:false});
+   allocations.push(copy(a));base.calendar=cal.calendar;path=nextPath;selection=nextSelection;
+  }
   if(d.shiftEvidenceVerified!==true||[d.shift1Team,d.shift3Team].filter(z=>z==='A'||z==='B').length!==1||!Number.isFinite(d.operatingHours)||d.operatingHours<=0||d.operatingHours>24||d.operatingHours>=2&&d.operatingHours<4)return fail('単一勤・使用時間未確認',{date:d.date});
   const runs=d.operatingHours>=4?1:0,q=search();
   if(!q.searchComplete)return fail('パスライン・対応・残直根拠不完全',{date:d.date,issues:q.issues});
@@ -57,9 +75,10 @@ function previewSecondDownstreamCaliber(x={},s={},api){
   for(const a of chosen.detail){const k=id(a,a.number),rows=usage.filter(z=>id(z,z.number)===k);if(rows.length!==1||updates.has(k)||rows[0].runs!==a.runs||rows[0].available!==true||a.runs+runs>a.limit)return fail('個体別直数・上限不一致',{date:d.date,requiredExchange:true});updates.set(k,{...a,before:a.runs,after:a.runs+runs});}
   if(updates.size!==(path.size==='D10'?8:6))return fail('東西使用本数不一致',{date:d.date});
   usage=usage.map(z=>updates.has(id(z,z.number))?{...z,runs:updates.get(id(z,z.number)).after}:z);
-  production.push({date:d.date,operatingRuns:runs,consumption:[...updates.values()],selection:copy(selection),forecastOnly:true});
+  production.push({date:d.date,size:path.size,grade:path.grade,operatingRuns:runs,consumption:[...updates.values()],selection:copy(selection),forecastOnly:true});
   lastProduction=d.date;
  }
- return {...base,endingUsage:usage,endingSelection:selection,cursor,oneNextCaliberBatchComplete:events.length===1&&held.length===0,repeatedCaliberBatchesComplete:events.length>1&&held.length===0};
+ if(s.sizeChange&&!sizeChanges.length)return fail('指定サイズ替の再開予定未確認',{requiredExchange:true});
+ return {...base,endingUsage:usage,endingSelection:selection,endingSize:path.size,cursor,oneNextCaliberBatchComplete:events.length===1&&held.length===0,repeatedCaliberBatchesComplete:events.length>1&&held.length===0};
 }
 module.exports={previewSecondDownstreamCaliber};
