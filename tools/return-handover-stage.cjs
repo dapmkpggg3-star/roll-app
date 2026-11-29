@@ -49,13 +49,13 @@ function previewReturnHandover(s,stage,plan,api){
    const retiring=life.status==='final-use';
    const lead=dispatch?.leadOverride?.days??api.provisionalReworkCalendarDays(k);
    if(!same(s,spec)||spec.oldIdentity!==id(old)||spec.targetIdentity!==m.identity||life.status==='held'||life.status==='boundary-review'||(!retiring&&(!same(s,dispatch)||dispatch.identity!==id(old)||dispatch.status!=='planned'||!day(dispatch.date)||spec.leadDays!==lead))){retain('R23期限・個体・搬出根拠未確認');continue;}
-   const deadline=previewWorkshopDeadline({...spec,dispositionKind:retiring?'retirement':'rework',asOf:e.date,roles:[
+   const deadline=previewWorkshopDeadline({...spec,workshopBufferSettings:s.workshopBufferSettings,stand:k,dispositionKind:retiring?'retirement':'rework',asOf:e.date,roles:[
     {rollId:online.rollId,status:'online'},
     {rollId:old.rollId,status:'used-standby',assembled:old.chockAssembled,emergencyEligible:old.emergencyEligible},
     {rollId:target.rollId,status:purchased?'new-unassembled':'rework-in-progress',availableDate:receiptDate,receiptKind:'forecast',receiptBasis:m.basis}
    ],verifiedWorkDays:options.map(o=>({date:o.slot.date,workshopWorking:true,sameDayHandover:true,safetyConfirmed:true,basis:o.basis}))});
    if(deadline.status!=='conditional-deadline'||(!retiring&&dispatch.date>deadline.dispatchDeadline)){workshopInstructions.push({stand:k,...deadline,status:'held',warnings:[...deadline.warnings,...(!retiring&&dispatch.date>deadline.dispatchDeadline&&deadline.dispatchDeadline?['搬出予定が期限超過']:[])]});retain('R23期限内成立せず');continue;}
-   eligibleOptions=options.filter(o=>o.slot.date<=deadline.assemblyDeadline&&o.slot.date<spec.nextExchangeDeadline&&(retiring||(o.slot.date<dispatch.date&&api.addDays(o.slot.date,spec.preDispatchDays)<=dispatch.date)));
+   eligibleOptions=options.filter(o=>o.slot.date<=deadline.assemblyDeadline&&o.slot.date<spec.nextExchangeDeadline&&(retiring||(o.slot.date<dispatch.date&&api.addDays(o.slot.date,deadline.preDispatchDays)<=dispatch.date)));
    workshopInstructions.push({stand:k,...deadline,status:eligibleOptions.length?'conditional-deadline':'held',warnings:eligibleOptions.length?deadline.warnings:[...deadline.warnings,'搬出予定と組替候補が不整合']});
    if(!eligibleOptions.length){retain('R23期限内の実行可能性未確認');continue;}
   }
