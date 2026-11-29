@@ -5,6 +5,16 @@ const str=x=>typeof x==='string'&&x.trim().length>0;
 const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
 const same=(s,x)=>x&&x.snapshotId===s.snapshotId&&x.sourceRevision===s.sourceRevision&&str(x.basis);
 function identity(s,k){try{const a=JSON.parse(s);return Array.isArray(a)&&a.length===3&&String(a[0])===String(k)&&/^([2-9]|1[0-7])$/.test(String(k))&&str(a[1])&&str(a[2])?a:null;}catch{return null;}}
+// Delay is separate evidence for one forecast cycle, not a change to standard LT.
+function reworkTiming(r){
+ if(!r||!day(r.dispatchDate)||!day(r.expectedInboundDate)||!Number.isSafeInteger(r.leadDays)||r.leadDays<=0)return null;
+ const delta=(Date.parse(r.expectedInboundDate)-Date.parse(r.dispatchDate))/86400000;
+ const explicit=Object.hasOwn(r,'delayDays')||Object.hasOwn(r,'delayBasis');
+ if(!explicit)return delta===r.leadDays?{}:null;
+ if(!Number.isSafeInteger(r.delayDays)||r.delayDays<=0||!str(r.delayBasis)||delta-r.leadDays!==r.delayDays)return null;
+ const standardInboundDate=new Date(Date.parse(r.dispatchDate)+r.leadDays*86400000).toISOString().slice(0,10);
+ return {leadDays:r.leadDays,delayDays:r.delayDays,delayBasis:r.delayBasis,standardInboundDate};
+}
 function previewPcCirculationEvents(s={}){
  const events=[],held=[],purchaseGuidance=[],pending=[];
  const base={events,held,purchaseGuidance,pending,ledger:null,complete:false,writeAllowed:false,operationAuthorized:false};
@@ -50,8 +60,9 @@ function previewPcCirculationEvents(s={}){
   for(const d of node.dispositions||[]){
    const a=identity(d?.identity,d?.stand),r=d?.rework,p=d?.procurement;
    if(d?.status==='conditional-rework'){
-    if(!a||!r||r.receiptConfirmed!==false||r.actualInboundDate!==null||!day(r.dispatchDate)||!day(r.expectedInboundDate)||r.expectedInboundDate<=r.dispatchDate||!Number.isInteger(r.leadDays)||r.leadDays<=0||Date.parse(r.expectedInboundDate)-Date.parse(r.dispatchDate)!==r.leadDays*86400000||r.plannedReworkCostMonth!==r.expectedInboundDate.slice(0,7)||!str(r.cycleId)||!str(r.basis)){held.push({source,reason:'改削搬入予測根拠未確認',stand:d.stand});continue;}
-    events.push({...tag,kind:'rework-inbound',status:'forecast',stand:a[0],rollId:a[1],generation:a[2],cycleId:r.cycleId,date:r.expectedInboundDate,basis:r.basis,source,dispatchDate:r.dispatchDate,forecastDiameterMm:r.forecastDiameterMm});
+    const timing=reworkTiming(r);
+    if(!a||!r||r.receiptConfirmed!==false||r.actualInboundDate!==null||!day(r.dispatchDate)||!day(r.expectedInboundDate)||r.expectedInboundDate<=r.dispatchDate||!timing||r.plannedReworkCostMonth!==r.expectedInboundDate.slice(0,7)||!str(r.cycleId)||!str(r.basis)){held.push({source,reason:'改削搬入予測根拠未確認',stand:d.stand,rollId:a?.[1]??null,cycleId:str(r?.cycleId)?r.cycleId:null,dispatchDate:day(r?.dispatchDate)?r.dispatchDate:null,expectedInboundDate:day(r?.expectedInboundDate)?r.expectedInboundDate:null});continue;}
+    events.push({...tag,kind:'rework-inbound',status:'forecast',stand:a[0],rollId:a[1],generation:a[2],cycleId:r.cycleId,date:r.expectedInboundDate,basis:r.basis,source,dispatchDate:r.dispatchDate,forecastDiameterMm:r.forecastDiameterMm,...timing});
    }else if(d?.kind==='successor-needed'&&d.status==='successor-review'&&a&&p?.status==='forecast-guidance'&&p.actualReceived===false&&p.accountingMonth===null&&day(p.latestOrderBy)&&day(p.latestArrivalBy)&&p.latestOrderBy<=p.latestArrivalBy&&str(p.leadBasis)){
     purchaseGuidance.push({source,stand:a[0],oldIdentity:d.identity,latestOrderBy:p.latestOrderBy,latestArrivalBy:p.latestArrivalBy,idealOrderBy:p.idealOrderBy??null,idealArrivalBy:p.idealArrivalBy??null,leadBasis:p.leadBasis,reason:d.reason??null,accountingMonth:null,forecastOnly:true});
    }else{held.push({source,stand:d?.stand??null,reason:d?.reason||'処遇・購入根拠未確認'});}
