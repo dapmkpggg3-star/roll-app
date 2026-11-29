@@ -44,13 +44,31 @@ function previewWorkshopBufferVersion(input){
  });
  return {snapshotId:input.snapshotId,sourceRevision:input.sourceRevision,settings:input.workshopBufferSettings===undefined?null:copy(input.workshopBufferSettings),rows,valid:rows.every(r=>r.status==='resolved'),forecastOnly:true};
 }
-function previewPcPlanRevision(previous,next,{changedMonth,archiveId}={}){
+// Missing saved fields are not a user's reset decision. A reset is a version-bound
+// preview instruction only; it is not permission to persist or apply the result.
+function bufferResetEvidence(previous,next,decision){
+ const a=previous.workshopBufferSettings,b=next.workshopBufferSettings;
+ const omitted=[];
+ if(a&&typeof a==='object'){
+  if(b===undefined)omitted.push('settings');
+  else if(b&&typeof b==='object'){
+   if(a.defaultDays!==undefined&&b.defaultDays===undefined)omitted.push('defaultDays');
+   for(const k of Object.keys(a.byStand||{}))if(!Object.hasOwn(b.byStand||{},k))omitted.push('stand:'+k);
+  }
+ }
+ const allowed=decision&&decision.action==='reset-omitted-settings'&&decision.fromSnapshotId===previous.snapshotId&&decision.fromRevision===previous.sourceRevision&&decision.toSnapshotId===next.snapshotId&&decision.toRevision===next.sourceRevision&&str(decision.basis)&&Array.isArray(decision.fields)&&decision.fields.every(str)&&canon([...decision.fields].sort())===canon([...omitted].sort())&&omitted.length>0;
+ return {omitted,allowed:!!allowed,decision:allowed?copy(decision):null};
+}
+function previewPcPlanRevision(previous,next,{changedMonth,archiveId,workshopBufferReset}={}){
  const out={eligibleForPreview:false,held:[],archive:null,nextPreview:null,previousPreview:null,complete:false,writeAllowed:false,operationAuthorized:false};
  if(!valid(previous)||!valid(next)||!str(archiveId)||!month(changedMonth)){out.held.push({reason:'計画版・差替月・保護対象未確認'});return out;}
  const held=out.held;
  const oldBuffer=previewWorkshopBufferVersion(previous),newBuffer=previewWorkshopBufferVersion(next);
  if(!oldBuffer.valid)held.push({reason:'旧版工作準備余裕設定未確認'});
  if(!newBuffer.valid)held.push({reason:'新版工作準備余裕設定未確認'});
+ const reset=bufferResetEvidence(previous,next,workshopBufferReset);
+ if(reset.omitted.length&&!reset.allowed)held.push({reason:'旧工作準備余裕設定の欠損・明示リセット要確認',fields:reset.omitted});
+ if(workshopBufferReset!==undefined&&!reset.allowed)held.push({reason:'工作準備余裕リセット根拠未確認'});
  if(previous.snapshotId===next.snapshotId||previous.sourceRevision===next.sourceRevision||next.asOf<previous.asOf||previous.startMonth!==next.startMonth||previous.fiscalYear!==next.fiscalYear)held.push({reason:'新旧版識別・年度・基準日不整合'});
  if(changedMonth<previous.asOf.slice(0,7))held.push({reason:'過去月差替は自動適用せず要確認'});
  const oldActual=actualGroups(previous,held,'旧版'),newActual=actualGroups(next,held,'新版');
@@ -82,7 +100,7 @@ function previewPcPlanRevision(previous,next,{changedMonth,archiveId}={}){
  out.archive={archiveId,sourceRevision:previous.sourceRevision,snapshotId:previous.snapshotId,input:copy(previous),annual:copy(prior),purchaseWarnings:copy(oldWarning),workshopBufferVersion:copy(oldBuffer),storageVerified:false};
  out.previousPreview=copy(prior);
  if(held.length)return out;
- out.eligibleForPreview=true;out.nextPreview={annual:candidate,purchaseWarnings:newWarning,sourceRevision:next.sourceRevision,snapshotId:next.snapshotId,changedMonth,workshopBufferVersion:copy(newBuffer),workshopBufferAppliedToCirculationVerified:false};
+ out.eligibleForPreview=true;out.nextPreview={annual:candidate,purchaseWarnings:newWarning,sourceRevision:next.sourceRevision,snapshotId:next.snapshotId,changedMonth,workshopBufferVersion:copy(newBuffer),workshopBufferResetEvidence:copy(reset),workshopBufferAppliedToCirculationVerified:false};
  return out;
 }
 module.exports={previewPcPlanRevision,previewWorkshopBufferVersion};

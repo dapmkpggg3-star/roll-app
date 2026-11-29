@@ -19,7 +19,7 @@ function selfTest(){
  ['stale version blocks candidate',!stale.eligibleForPreview&&stale.nextPreview===null&&stale.held.some(h=>h.reason==='新版工作準備余裕設定未確認')],
  ['bad setting blocks candidate',!bad.eligibleForPreview&&bad.nextPreview===null],
  ['old invalid setting flagged',!oldBad.eligibleForPreview&&oldBad.held.some(h=>h.reason==='旧版工作準備余裕設定未確認')],
- ['absent setting resolves provisional default',missing.nextPreview?.workshopBufferVersion.rows.every(x=>x.preDispatchDays===5&&x.bufferSource==='provisional-default')],
+ ['absent saved setting holds revision',!missing.eligibleForPreview&&missing.nextPreview===null],
  ['no storage or recalculation claim',!r.archive.storageVerified&&r.nextPreview.workshopBufferAppliedToCirculationVerified===false&&!r.writeAllowed&&!r.operationAuthorized],
  ['archive detached and input unchanged',o.settings!==old.workshopBufferSettings&&JSON.stringify([old,next])===before]
  ];
