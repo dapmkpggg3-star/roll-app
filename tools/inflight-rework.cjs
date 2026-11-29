@@ -1,5 +1,6 @@
 'use strict';
 // Anonymous, read-only projection of an already dispatched physical cycle.
+const {broken}=require('./pc-reserve-review.cjs');
 const {resolveReworkDelay}=require('./rework-delay-evidence.cjs');
 const {previewWorkshopDeadline}=require('./workshop-deadline.cjs');
 const str=x=>typeof x==='string'&&x.trim().length>0;
@@ -11,10 +12,10 @@ function previewInflightRework(s={},r={}){
  const k=String(r?.stand),d=r?.dispatch;
  if(s.anonymousOnly!==true||!day(s.asOf)||!str(s.snapshotId)||!str(s.sourceRevision)||!/^([2-9]|1[0-7])$/.test(k)||!str(r?.rollId)||!str(r.generation)||!str(r.cycleId)||!same(s,d)||d.status!=='actual'||d.type!=='dispatch'||d.identity!==JSON.stringify([k,r.rollId,r.generation])||d.cycleId!==r.cycleId||!day(d.date)||d.date>s.asOf)return hold('実搬出・個体・回次未確認');
  const fact={stand:k,rollId:r.rollId,generation:r.generation,cycleId:r.cycleId,date:d.date,basis:d.basis};
- const extra={dispatchFact:fact};
+ const extra={dispatchFact:fact,requiredExchangeDate:same(s,r.workshop)&&day(r.workshop.nextExchangeDeadline)?r.workshop.nextExchangeDeadline:null};
  const matches=(s.actualEvents||[]).filter(e=>String(e?.stand)===k&&e.rollId===r.rollId&&e.cycleId===r.cycleId&&e.kind==='rework-inbound');
  if(matches.length){
-  if(matches.some(e=>!same(s,e)||e.status!=='actual'||!day(e.date)||e.date<=d.date||e.date>s.asOf)||new Set(matches.map(e=>e.date)).size!==1)return hold('実搬入根拠競合',extra);
+  if(matches.some(e=>!same(s,e)||e.status!=='actual'||!day(e.date)||e.date<=d.date||e.date>s.asOf)||new Set(matches.map(e=>e.date)).size!==1)return hold('実搬入根拠競合',{...extra,receiptConflict:true});
   return {...base,...extra,status:'receipt-recorded',receiptConfirmed:true,actualInboundDate:matches[0].date};
  }
  const defaultLead=Number(k)<=9?20:Number(k)<=15?30:60;
@@ -28,8 +29,8 @@ function previewInflightRework(s={},r={}){
  const old=Array.isArray(roles)?roles.filter(x=>x?.status==='used-standby'):[];
  const online=Array.isArray(roles)?roles.filter(x=>x?.status==='online'):[];
  const target=Array.isArray(roles)?roles.filter(x=>x?.status==='rework-in-progress'):[];
- const validRoles=Array.isArray(roles)&&roles.length===3&&roles.every(x=>str(x?.rollId)&&str(x.generation)&&same(s,x))&&new Set(roles.map(x=>x.rollId)).size===3&&old.length===1&&online.length===1&&target.length===1&&old[0].assembled===true&&old[0].emergencyEligible===true&&old[0].condition!=='broken'&&online[0].assembled===true&&target[0].rollId===r.rollId&&target[0].generation===r.generation&&target[0].assembled===false;
- const result={...extra,event,overdue,oldReserveRetained:validRoles,requiredExchangeDate:r.workshop?.nextExchangeDeadline??null};
+ const validRoles=Array.isArray(roles)&&roles.length===3&&roles.every(x=>str(x?.rollId)&&str(x.generation)&&same(s,x))&&new Set(roles.map(x=>x.rollId)).size===3&&old.length===1&&online.length===1&&target.length===1&&old[0].assembled===true&&old[0].emergencyEligible===true&&!broken(old[0])&&online[0].assembled===true&&!broken(online[0])&&target[0].rollId===r.rollId&&target[0].generation===r.generation&&target[0].assembled===false;
+ const result={...extra,event,overdue,oldReserveRetained:validRoles,requiredExchangeDate:extra.requiredExchangeDate};
  if(!validRoles)return hold('現況3セット・中古予備の保持根拠未確認',result);
  if(overdue)return hold('搬入予定超過・実搬入未確認',result);
  const w=r.workshop;
