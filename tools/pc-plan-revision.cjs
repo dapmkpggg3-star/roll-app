@@ -104,6 +104,7 @@ function previewPcPlanRevision(previous,next,{changedMonth,archiveId,workshopBuf
  }
  for(const [key,b] of newOrders)if(!oldOrders.has(key)&&b.orderDate<=previous.asOf)held.push({reason:'過去発注追加・訂正は別途承認',key});
  const prior=previewPcStandYear(previous),candidate=previewPcStandYear(next),oldWarning=previewPcPurchaseWarnings(previous),newWarning=previewPcPurchaseWarnings(next);
+ if(candidate.held?.some(h=>h.dispatchConflict===true))held.push({reason:'実搬出・搬入の競合を含む新版は差替保留'});
  // A disappeared open requirement is not presumed cancelled by a new forecast.
  for(const a of oldWarning.rows){
   const b=newWarning.rows.find(x=>x.demandKey===a.demandKey);

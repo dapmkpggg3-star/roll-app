@@ -84,14 +84,24 @@ function previewPcCirculationEvents(s={}){
   visit(root,pre);
   if(root.periodComplete!==true)held.push({source:pre,reason:'期間内の全循環未確認'});
  }
- const inflight=[];
+ const inflight=[],dispatchGroups=new Map(),blocked=new Set();
+ const reworkKey=e=>JSON.stringify([String(e.stand),e.rollId,e.cycleId]);
  if(s.inflightReworks!==undefined&&!Array.isArray(s.inflightReworks))held.push({reason:'既搬出入力形式未確認'});
  for(const r of Array.isArray(s.inflightReworks)?s.inflightReworks:[]){
   const result=previewInflightRework(s,r);inflight.push(result);
+  const fact=result.dispatchFact;
+  if(fact){const key=reworkKey(fact);if(!dispatchGroups.has(key))dispatchGroups.set(key,[]);dispatchGroups.get(key).push(fact);if(result.receiptConflict)blocked.add(key);}
   if(result.event)events.push(result.event);
-  for(const reason of result.warnings)held.push({source:'actual-dispatch-inflight',reason,stand:r?.stand??null,rollId:r?.rollId??null,cycleId:r?.cycleId??null,dispatchDate:result.dispatchFact?.date??null,requiredExchangeDate:result.requiredExchangeDate??null,oldReserveRetained:result.oldReserveRetained??null});
+  for(const reason of result.warnings)held.push({source:'actual-dispatch-inflight',reason,stand:r?.stand??null,rollId:r?.rollId??null,cycleId:r?.cycleId??null,dispatchDate:result.dispatchFact?.date??null,requiredExchangeDate:result.requiredExchangeDate??null,oldReserveRetained:result.oldReserveRetained??null,requiredExchange:result.requiredExchangeDate?true:null,exchangeStatus:result.requiredExchangeDate?'交換需要あり・未成立':'交換需要の判定未確認'});
  }
- const ledger=previewPcEventMonths({...s,events});
+ // Retain contradictory inputs in evidence, not in annual counts.
+ for(const [key,fs] of dispatchGroups){
+  const f=fs[0];
+  const related=events.filter(e=>e.kind==='rework-inbound'&&reworkKey(e)===key);
+  if(fs.some(q=>q.date!==f.date||q.generation!==f.generation)||related.some(e=>e.status==='actual'&&(!day(e.date)||e.date<=f.date||e.date>s.asOf)||(e.dispatchDate!=null&&e.dispatchDate!==f.date)||(e.status==='forecast'&&e.generation!=null&&e.generation!==f.generation)))blocked.add(key);
+  if(blocked.has(key))held.push({source:'actual-dispatch-inflight',reason:'実搬出・搬入・回次根拠競合',stand:f.stand,rollId:f.rollId,cycleId:f.cycleId,dispatchConflict:true,dispatchFacts:fs,conflictingEvents:related});
+ }
+ const ledger=previewPcEventMonths({...s,events:events.filter(e=>e.kind!=='rework-inbound'||!blocked.has(reworkKey(e)))});
  return {...base,ledger,inflight,held:[...held,...ledger.held]};
 }
 module.exports={previewPcCirculationEvents};
