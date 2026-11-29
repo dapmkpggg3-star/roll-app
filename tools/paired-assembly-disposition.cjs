@@ -31,8 +31,8 @@ function previewPairedAssemblyDisposition(input,api){
   const prepared=target.status==='new-unassembled'?'newSide':'reworkInbound';
   if(!date(slot.date)||slot.date<s.asOf||slot.date<r.allocation.date||rec.date>=slot.date||slot.date===r.allocation.date&&slot.startHour*60<r.allocation.endMinute||slot.workArea!=='workshop'||row.date!==slot.date||row.dateRowVerified!==true||slot.owner?.rollId!==target.rollId||String(slot.owner?.standKey)!==k||slot.prepared!==prepared||slot.preparedTarget!==target.rollId||slot.preparedOn!==rec.date||!api.physicalAssemblySlotReady(slot,row).ok){held('交換後の工作枠・準備根拠未成立');continue;}
   if(a.sameDayCompletionPlanned!==true||a.targetEmergencyEligible!==true||a.safetyBlocked!==false||!str(a.completionBasis)||!str(a.nightBasis)||typeof row.nightOperating!=='boolean'){held('同日完了・夜勤条件未確認');continue;}
-  // Shared capacity: overlapping reservations are not assumed independent.
-  if(requests.some(b=>b!==a&&b?.slot?.date===slot.date&&Number.isFinite(b.slot.startHour)&&Number.isFinite(b.slot.endHour)&&b.slot.startHour<slot.endHour&&slot.startHour<b.slot.endHour)){held('工作枠重複・共有容量未確認');continue;}
+  // R23 deadline mode has no workshop staffing reservation; individual safety still applies.
+  if(s.workshopDeadlineMode!==true&&requests.some(b=>b!==a&&b?.slot?.date===slot.date&&Number.isFinite(b.slot.startHour)&&Number.isFinite(b.slot.endHour)&&b.slot.startHour<slot.endHour&&slot.startHour<b.slot.endHour)){held('工作枠重複・共有容量未確認');continue;}
   old.status=life.disposition==='rework-candidate'?'rework-ready':life.disposition==='successor-needed'?'retirement-review':'disposition-review';
   old.chockAssembled=false;old.emergencyEligible=false;
   target.status='new-standby';target.chockAssembled=true;target.emergencyEligible=true;

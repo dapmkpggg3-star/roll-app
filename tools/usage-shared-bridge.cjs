@@ -45,7 +45,7 @@ function previewUsageSharedBridge(input,api){
     return {...m,deadline:cause?{snapshotId:s.snapshotId,sourceRevision:s.sourceRevision,basis:d.deadlineBasis,identity:id(old),required:true,date:d.latestDate,minute:d.latestMinute}:null};
    });
    if(members.some(x=>!x)||!members.some(x=>x.deadline)){hold(g,'共同交換の使用個体・期限原因不一致',true);continue;}
-   const ctx={...p,members,slots:candidates,exchangeCapacityByDate:capacity};
+   const ctx={...p,workshopDeadlineMode:s.workshopDeadlineMode===true,members,slots:candidates,exchangeCapacityByDate:capacity};
    // Do not consume shared capacity on an already known invalid paired state.
    const preflight=previewPairedAssemblyDisposition(ctx,api);
    if(preflight.status!=='conditional-pair-exchange'){hold(g,preflight.reason||'共同交換事前照合未成立',true);continue;}
