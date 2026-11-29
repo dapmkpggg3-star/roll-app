@@ -1,4 +1,5 @@
 'use strict';
+const {resolveReworkDelay}=require('./rework-delay-evidence.cjs');
 const {assessDiameterLife}=require('./annual-diameter-gate.cjs');
 const str=x=>typeof x==='string'&&x.trim().length>0;
 const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(Date.parse(x+'T00:00:00Z')).toISOString().slice(0,10)===x;
@@ -30,7 +31,7 @@ function previewSingleDisposition(s,a,r,request,api){
  o.status=kind==='rework-candidate'?'rework-ready':kind==='successor-needed'?'retirement-review':'disposition-review';o.chockAssembled=false;o.emergencyEligible=false;t.status='new-standby';t.chockAssembled=true;t.emergencyEligible=true;
  const p=request.dispatchPlan||{},same=x=>x&&x.snapshotId===s.snapshotId&&x.sourceRevision===s.sourceRevision&&str(x.basis),ov=p.leadOverride;
  if(kind==='rework-candidate'&&same(p)&&p.identity===id(old)&&p.status==='planned'&&date(p.date)&&p.date>request.slot.date&&str(p.cycleId)&&Array.isArray(p.priorCycleIds)&&p.priorCycleIds.every(str)&&new Set(p.priorCycleIds).size===p.priorCycleIds.length&&!p.priorCycleIds.includes(p.cycleId)&&p.dispatchCapacityConfirmed===true&&p.vendorAcceptanceConfirmed===true&&(ov===undefined||(ov&&String(ov.stand)===k&&Number.isInteger(ov.days)&&ov.days>0&&str(ov.basis)&&ov.sourceRevision===s.sourceRevision))){
- const n=ov===undefined?api.provisionalReworkCalendarDays(k):ov.days;if(Number.isInteger(n)&&n>0){const inbound=api.addDays(p.date,n);d.status='conditional-rework';d.rework={cycleId:p.cycleId,dispatchDate:p.date,leadDays:n,expectedInboundDate:inbound,plannedReworkCostMonth:inbound.slice(0,7),actualInboundDate:null,receiptConfirmed:false,basis:p.basis};}
+ const n=ov===undefined?api.provisionalReworkCalendarDays(k):ov.days;if(Number.isInteger(n)&&n>0){const timing=resolveReworkDelay(s,p,n);if(timing.status!=='resolved'){d.reason=timing.reason;return {roles,disposition:d};}const inbound=timing.expectedInboundDate;d.status='conditional-rework';d.rework={cycleId:p.cycleId,dispatchDate:p.date,leadDays:n,expectedInboundDate:inbound,plannedReworkCostMonth:inbound.slice(0,7),actualInboundDate:null,receiptConfirmed:false,basis:p.basis,...timing.fields};}
  }
  return {roles,disposition:d};
 }
