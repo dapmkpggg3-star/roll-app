@@ -33,6 +33,8 @@ function selfTest(api){
  const late=mut((a,b,c)=>c.readyByDate='2027-04-22');
  const wrong=mut((a,b,c)=>c.members[0].compatibility.replacementDiameter=419);
  const noUsage=mut(a=>a.pathline.usageRows=a.pathline.usageRows.filter(z=>!(z.rollId==='R17-2'&&z.number===4)));
+ const unknownNormal=mut((a,b)=>delete b.first.checkpoint.groups[0].members[0].roles.find(z=>z.status==='new-standby').normalEligible);
+ const stale=mut((a,b)=>b.endingUsage.filter(z=>z.rollId==='R17-1').forEach(z=>z.runs=0));
  const change=mut((a,b,c)=>c.selection['14']=[2]);
  return [
  ['exhaustion candidate connects to real fit search',r.replacementFit&&r.remainingRuns>=1&&r.checks.filter(z=>z.segment==='16→17').length===2],
@@ -41,6 +43,7 @@ function selfTest(api){
  ['40mm accepted, 41mm held',edge.replacementFit&&!pos.replacementFit],
  ['missing new individual master or usage held',!noMaster.replacementFit&&!noUsage.replacementFit],
  ['unassembled, late or wrong diameter held',!noAssembly.replacementFit&&!late.replacementFit&&!wrong.replacementFit],
+ ['unverified normal eligibility and stale exhaustion held',!unknownNormal.replacementFit&&!stale.replacementFit],
  ['nonexchange selection held',!change.replacementFit],
  ['three roles, old physically assembled, not asserted emergency eligible',r.projectedRoles?.length===3&&r.projectedRoles.find(z=>z.status==='used-standby').chockAssembled===true&&r.projectedRoles.find(z=>z.status==='used-standby').emergencyEligible===null],
  ['fit not physical exchange or actual authority',!r.physicalExchangeComplete&&!r.emergencyReserveVerified&&!r.operationAuthorized&&!r.writeAllowed&&r.held.length>0],
