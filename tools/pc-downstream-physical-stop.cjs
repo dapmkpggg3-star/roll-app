@@ -5,6 +5,7 @@ const {previewDownstreamReserveCandidate}=require('./pc-downstream-reserve-candi
 const {previewSharedLineCapacity}=require('./shared-line-capacity.cjs');
 const {reserveRecurrenceBatch}=require('./shared-recurrence-capacity.cjs');
 const {previewLinked1217}=require('./linked-12-17-combinations.cjs');
+const {previewDownstreamPhysicalDemand}=require('./pc-downstream-physical-demand.cjs');
 const copy=x=>JSON.parse(JSON.stringify(x)),str=x=>typeof x==='string'&&x.trim().length>0;
 const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
 const id=r=>JSON.stringify([String(r.stand),r.rollId,r.generation,r.number]);
@@ -21,9 +22,11 @@ function previewDownstreamPhysicalStop(x={},prior={},p={},s={},api){
  if(stops.some(z=>z.productionAmount!==0||z.productionByTeam&&['A','B'].some(k=>z.productionByTeam[k]!=null&&z.productionByTeam[k]!==0))||r.productionAmount<=0||r.size!==d.size||r.grade!==d.grade||r.shiftEvidenceVerified!==true||[r.shift1Team,r.shift3Team].filter(z=>z==='A'||z==='B').length!==1||!Number.isFinite(r.operatingHours)||r.operatingHours<4||r.operatingHours>24)return fail('連続停止・再開単一勤未確認');
  // Retain a physically assembled used reserve even when its current size is
  // exhausted. A zero local upper bound is not an all-size or actual inventory zero.
+ const verified=previewDownstreamPhysicalDemand({...x.pathline,size:d.size,grade:d.grade,onlineRows:prior.first.checkpoint.endingOnline,usageRows:prior.endingUsage},api,resume);
+ if(verified.status!=='local-capacity-exhausted')return fail('旧個体残直再照合未成立');
  for(const e of fit.replacementEvidence){
   const old=fit.projectedRoles.find(z=>z.stand===e.stand&&z.status==='used-standby');
-  const rows=prior.physicalDemand.rows.filter(z=>z.stand===e.stand&&z.rollId===old?.rollId&&z.generation===old?.generation);
+  const rows=verified.rows.filter(z=>z.stand===e.stand&&z.rollId===old?.rollId&&z.generation===old?.generation);
   const cur=rows.find(z=>z.size===d.size&&z.grade===d.grade);
   if(!old||old.chockAssembled!==true||rows.length!==4||!cur)return fail('旧組込中古予備の残直根拠未確認');
   out.reserveReview.push({stand:e.stand,rollId:old.rollId,generation:old.generation,assembledCount:1,currentSize:d.size,currentGrade:d.grade,currentSizeEligibleCount:cur.operatingRunsUpperBound===0?0:null,allSizeEmergencyCount:null,otherSizeGradeUpperBounds:rows.filter(z=>z!==cur).map(z=>({size:z.size,grade:z.grade,upperBound:z.operatingRunsUpperBound})),emergencyExceptionConfirmed:false,forecastOnly:true});
