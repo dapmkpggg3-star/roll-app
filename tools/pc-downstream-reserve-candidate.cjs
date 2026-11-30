@@ -4,6 +4,7 @@
 const {previewLinked1217}=require('./linked-12-17-combinations.cjs');
 const {resolveOnlineCaliberMaster}=require('./individual-caliber-master.cjs');
 const {broken}=require('./pc-reserve-review.cjs');
+const {previewDownstreamPhysicalDemand}=require('./pc-downstream-physical-demand.cjs');
 const copy=x=>JSON.parse(JSON.stringify(x)), str=x=>typeof x==='string'&&x.trim().length>0;
 const id=r=>JSON.stringify([String(r.stand),r.rollId,r.generation]);
 const groups=['12,13','14,15','16','17'],ks=['12','13','14','15','16','17'];
@@ -16,12 +17,14 @@ function previewDownstreamReserveCandidate(x={},prior={},p={},api){
  if(x.anonymousOnly!==true||!same(p)||!c||c.snapshotId!==x.snapshotId||c.sourceRevision!==x.sourceRevision||prior.forecastOnly!==true||prior.writeAllowed!==false||prior.operationAuthorized!==false||pd?.status!=='local-capacity-exhausted'||pd.forecastOnly!==true||!Array.isArray(pd.demands)||pd.demands.length!==1)return hold('単一物理交換需要・初回引継ぎ未確認');
  const d=pd.demands[0],k=d.stands?.join(','),g=c.groups?.find(z=>z.stands?.join(',')===k);
  if(!groups.includes(k)||!g||!day(d.needByProductionDate)||d.needByProductionDate!==pd.date||d.requiredExchangeCandidate!==true||d.rollChangeConfirmed!==false||d.size!==prior.endingSize||d.grade!==prior.endingGrade||p.stands?.join(',')!==k||p.needByProductionDate!==d.needByProductionDate||!day(p.readyByDate)||p.readyByDate>=d.needByProductionDate||!Array.isArray(p.members)||p.members.length!==d.stands.length||!Array.isArray(g.members)||g.members.length!==d.stands.length||!Array.isArray(c.endingOnline)||!Array.isArray(prior.endingUsage)||!p.selection||Object.keys(p.selection).sort().join(',')!==ks.join(',')||ks.some(z=>!d.stands.includes(z)&&JSON.stringify(p.selection[z])!==JSON.stringify(prior.endingSelection?.[z])))return hold('需要・期限・対象外選択・予備計画不一致');
+ const recheck=previewDownstreamPhysicalDemand({...x.pathline,size:d.size,grade:d.grade,onlineRows:c.endingOnline,usageRows:prior.endingUsage,selection:prior.endingSelection},api,d.needByProductionDate);
+ if(recheck.status!=='local-capacity-exhausted'||recheck.demands.length!==1||JSON.stringify(recheck.demands[0])!==JSON.stringify(d))return hold('残直需要の再照合不成立');
  const online=copy(c.endingOnline),usage=copy(prior.endingUsage),roles=[],ready=[];
  for(const stand of d.stands){
   const own=g.members.find(m=>m.stand===stand),a=own?.roles,ms=p.members.filter(m=>m?.stand===stand),v=ms[0],oo=online.filter(r=>String(r.stand)===stand),identity=d.identities?.find(r=>r.stand===stand);
   if(!Array.isArray(a)||a.length!==3||new Set(a.map(r=>r.rollId)).size!==3||a.some(r=>!same(r)||String(r.stand)!==stand||!str(r.rollId)||!str(r.generation))||a.filter(r=>r.status==='online').length!==1||oo.length!==1||!identity||id(oo[0])!==id(identity)||ms.length!==1||!same(v))return hold('3セット・個体・版未確認 #'+stand);
   const old=a.find(r=>r.status==='online'),spare=a.find(r=>id(r)===v.replacementIdentity),third=a.find(r=>r!==old&&r!==spare);
-  if(!spare||!third||id(old)!==id(oo[0])||v.onlineIdentity!==id(old)||broken(old)||broken(spare)||old.chockAssembled!==true||!['new-standby','used-standby'].includes(spare.status)||spare.chockAssembled!==true||spare.emergencyEligible!==true||spare.normalEligible===false||third.chockAssembled!==false||third.emergencyEligible!==false||!same(v.compatibility)||v.compatibility.status!=='compatible'||v.compatibility.onlineIdentity!==id(old)||v.compatibility.replacementIdentity!==id(spare)||v.compatibility.size!==d.size||v.compatibility.grade!==d.grade||!Number.isFinite(spare.diameterMm)||v.compatibility.replacementDiameter!==spare.diameterMm||!day(own.workshop?.date)||own.workshop.date>p.readyByDate||v.assemblyReadyDate!==own.workshop.date)return hold('組込・径適合・準備期限未確認 #'+stand);
+  if(!spare||!third||id(old)!==id(oo[0])||v.onlineIdentity!==id(old)||broken(old)||broken(spare)||old.chockAssembled!==true||!['new-standby','used-standby'].includes(spare.status)||spare.chockAssembled!==true||spare.emergencyEligible!==true||spare.normalEligible!==true||third.chockAssembled!==false||third.emergencyEligible!==false||!same(v.compatibility)||v.compatibility.status!=='compatible'||v.compatibility.onlineIdentity!==id(old)||v.compatibility.replacementIdentity!==id(spare)||v.compatibility.size!==d.size||v.compatibility.grade!==d.grade||!Number.isFinite(spare.diameterMm)||v.compatibility.replacementDiameter!==spare.diameterMm||!day(own.workshop?.date)||own.workshop.date>p.readyByDate||v.assemblyReadyDate!==own.workshop.date)return hold('組込・径適合・準備期限未確認 #'+stand);
   const fresh={...copy(spare),status:'online',forecastOnly:true,actualCompletion:false};
   online[online.indexOf(oo[0])]=fresh;
   const source=(x.pathline?.usageRows||[]).filter(r=>id(r)===id(spare));
