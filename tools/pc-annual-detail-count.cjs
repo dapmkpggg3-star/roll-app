@@ -40,7 +40,7 @@ function previewAnnualDetailCounts(input={},template={},quantities=[]){
  }
  // A manifest can be consumed by the existing copy writer without manual
  // retyping. No approved formula changes or purchase accounting assumptions.
- out.manifest={anonymousOnly:true,sheetName:template.sheetName,layoutId:plan.layoutId,fiscalYear:input.fiscalYear,expectedPrintRange:plan.expectedPrintRange,snapshotId:input.snapshotId,sourceRevision:input.sourceRevision,writes:copy(plan.writes),evidence:copy(plan.evidence),countReviews:copy(plan.countReviews),formalSubmissionReady:false,operationAuthorized:false,writeAllowed:false};
+ out.manifest={anonymousOnly:true,sheetName:template.sheetName,layoutId:plan.layoutId,fiscalYear:input.fiscalYear,expectedPrintRange:plan.expectedPrintRange,snapshotId:input.snapshotId,sourceRevision:input.sourceRevision,writes:copy(plan.writes),evidence:copy(plan.evidence),countReviews:copy(plan.countReviews),purchaseGuidance:copy(plan.purchaseGuidance),formalSubmissionReady:false,operationAuthorized:false,writeAllowed:false};
  out.purchaseGuidance=copy(plan.purchaseGuidance);
  out.scope='年度内採用イベントの既知件数・本数のみ。未成立の循環を0扱いしない。';
  return out;

@@ -30,7 +30,7 @@ function selfTest(){
  ['existing value protected; counting separate',!block.manifest.writes.some(w=>w.address==='R14')&&get(block).piecesForKnownEvents===4],
  ['revision row follows verified layout',rev.manifest.layoutId==='annual-revision-47'&&rev.manifest.writes.some(w=>w.address==='R15')],
  ['outside fiscal year excluded',!run(q,future).details.some(d=>d.rollId==='Z')],
- ['purchase deadline separate and no cost guesses',r.purchaseGuidance.length===1&&r.purchaseGuidance[0].accountingMonth===null&&!r.formulaChanges.length&&!r.costWrites.length],
+ ['purchase deadline separate and no cost guesses',r.purchaseGuidance.length===1&&r.purchaseGuidance[0].accountingMonth===null&&r.manifest.purchaseGuidance[0].accountingStatus==='要確認'&&!r.formulaChanges.length&&!r.costWrites.length],
  ['invalid layout no manifest',invalid.manifest===null],
  ['no actual write or authorization, input unchanged',!r.formalSubmissionReady&&!r.writeAllowed&&!r.operationAuthorized&&before===JSON.stringify({x,template})]
  ];

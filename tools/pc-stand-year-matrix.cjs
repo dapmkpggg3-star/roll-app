@@ -6,12 +6,16 @@ function previewPcStandYear(s={}){
  if(!Number.isInteger(s.fiscalYear)||s.fiscalYear<2000||s.fiscalYear>9997)return {...base,held:[{reason:'年度未確認'}]};
  const r=previewPcCirculationEvents(s),year=s.fiscalYear,months=Array.from({length:12},(_,i)=>String(year+Math.floor((i+3)/12))+'-'+String((i+3)%12+1).padStart(2,'0'));
  const held=[...r.held],detail=[],rows=Array.from({length:16},(_,i)=>({stand:String(i+2),months:months.map(month=>({month,actualRework:null,forecastRework:null,actualIssue:null,forecastIssue:null,latestOrderGuidance:null,detailKeys:[]}))}));
- if(!r.ledger||months.some(m=>!r.ledger.months.some(x=>x.month===m)))held.push({reason:'年度全12月が18か月予測範囲に含まれない'});
+ const forecastMonths=new Set(r.ledger?.months.map(x=>x.month));
+ const uncoveredMonths=months.filter(m=>!forecastMonths.has(m));
+ if(uncoveredMonths.length)held.push({reason:'年度全12月が18か月予測範囲に含まれない: '+uncoveredMonths.join('、')});
  const cell=(k,m)=>rows.find(x=>x.stand===String(k))?.months.find(x=>x.month===m);
  for(const e of r.ledger?.entries||[]){
   const c=cell(e.stand,e.month);
-  detail.push({...e,inFiscalYear:!!c});
-  if(!c)continue;
+  const forecastOutside=e.status==='forecast'&&!forecastMonths.has(e.month);
+  detail.push({...e,inFiscalYear:!!c,forecastOutside});
+  if(forecastOutside)held.push({stand:e.stand,reason:'18か月範囲外の予測は集計保留: '+e.month});
+  if(!c||forecastOutside)continue;
   const field=(e.status==='actual'?'actual':'forecast')+(e.kind==='first-use'?'Issue':'Rework');
   c[field]=(c[field]??0)+1;c.detailKeys.push(e.key);
  }

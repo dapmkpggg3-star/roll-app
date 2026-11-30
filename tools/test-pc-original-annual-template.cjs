@@ -19,7 +19,9 @@ function selfTest(){
  const before=JSON.stringify({x,template}),r=previewOriginalAnnualTemplate(x,template),mut=f=>{const z=copy({x,template});f(z);return previewOriginalAnnualTemplate(z.x,z.template);};
  const bad=mut(z=>z.template.cells.C14='#9'),existing=mut(z=>z.template.cells.R14='old'),formula=mut(z=>z.template.formulas.R14='=1'),unassigned=mut(z=>delete z.template.cells.C42);
  const v=revisedFixture();v.x.asOf=x.asOf;v.x.actualEvents=copy(x.actualEvents);const rev=previewOriginalAnnualTemplate(v.x,v.template),wrongPrint=previewOriginalAnnualTemplate(v.x,{...v.template,printRange:'A1:AC49'});
+ const earlier=mut(({x})=>{const p=x.circulations[0].result.stages[0].stage.dispositions[1].procurement;p.latestOrderBy='2027-03-05';p.latestArrivalBy='2027-09-01';});
  return [
+ ['prior fiscal deadline stays in guidance without a purchase write',earlier.purchaseGuidance.length===1&&earlier.purchaseGuidance[0].orderDeadline==='2027-03-05'&&earlier.purchaseGuidance[0].inFiscalYear===false&&earlier.purchaseGuidance[0].accountingMonth===null&&earlier.purchaseCellWrites.length===0],
  ['revision maps #8 to R15, not R14',rev.layoutId==='annual-revision-47'&&rev.writes.some(q=>q.address==='R15'&&q.eventCount===2)&&!rev.writes.some(q=>q.address==='R14')],
  ['revision issue row 41, not 42',rev.writes.some(q=>q.address==='N41'&&q.value==='D（予）')&&!rev.writes.some(q=>q.address==='N42')],
  ['print range mismatch blocks output',wrongPrint.writes.length===0&&wrongPrint.held.length===1],

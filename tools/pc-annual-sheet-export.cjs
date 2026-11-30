@@ -15,7 +15,7 @@ function buildPcAnnualSheets(s={}){
   if(d.kind){
    const ev=d.evidence?.length?d.evidence:[{}];
    let counted=false;
-   for(const e of ev){const selected=!counted&&(e.status??d.status)===d.status&&(e.date??d.date)===d.date;if(selected)counted=true;detail.push([d.key,d.stand,d.rollId,e.generation??null,d.cycleId,d.kind,e.status??d.status,e.date??d.date,(e.date??d.date).slice(0,7),e.dispatchDate??null,e.forecastDiameterMm??null,null,null,e.basis??d.basis?.join(' / '),d.inFiscalYear?'対象':'年度外',selected?'集計採用':'参照履歴']);}
+   for(const e of ev){const selected=!d.forecastOutside&&!counted&&(e.status??d.status)===d.status&&(e.date??d.date)===d.date;if(selected)counted=true;detail.push([d.key,d.stand,d.rollId,e.generation??null,d.cycleId,d.kind,e.status??d.status,e.date??d.date,(e.date??d.date).slice(0,7),e.dispatchDate??null,e.forecastDiameterMm??null,null,null,e.basis??d.basis?.join(' / '),r.months.includes((e.date??d.date).slice(0,7))?'対象':'年度外',selected?'集計採用':'参照履歴']);}
   }else detail.push([d.key,d.stand,d.oldIdentity,null,null,'後継発注期限','forecast',d.latestOrderBy,d.month,null,null,d.latestOrderBy,d.latestArrivalBy,[d.leadBasis,d.reason].filter(Boolean).join(' / '),d.inFiscalYear?'対象':'年度外','発注期限目安']);
  }
  // Display labels are separate from raw identity and evidence. Do not invent missing life/usage values.
