@@ -3,7 +3,7 @@
 // completed workshop handover. Explicit forecast use windows are required.
 const {assessDiameterLife}=require('./annual-diameter-gate.cjs');
 const {finalState}=require('../test/fixtures/annual-projection/tonnage-circulation.cjs');
-const {orderDeadline}=require('./pc-purchase-warning.cjs');
+const {orderDeadline,thresholds,deadlineLevel,procurementState}=require('./pc-purchase-warning.cjs');
 const str=x=>typeof x==='string'&&x.trim().length>0;
 const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
 const id=r=>JSON.stringify([String(r.stand),r.rollId,r.generation]);
@@ -61,21 +61,33 @@ function previewEarlySuccessor(s={},api){
    if(!ideal||final.useEnd&&!latest){hold('購入LT・期限計算未成立');continue;}
    Object.assign(row,{finalIdentity:final.identity,finalUseStart:final.useStart,onlineExit:final.useEnd??null,retirementMonth:final.useEnd?.slice(0,7)??null,retirementDateUnconfirmed:true,idealOrderBy:ideal,latestOrderBy:latest,lead:copy(pl),timelineEvidence:copy(t.periods),productionBasis:t.productionBasis,circulationBasis:t.circulationBasis});
    if(!latest)hold('離脱・廃却月未確認。理想発注期限のみ先行表示');
-   const records=s.procurementRecords.filter(r=>r?.demandKey===key),rec=records[0];
-   const verified=records.length===1&&same(rec)&&day(rec.checkedOn)&&rec.checkedOn<=s.asOf;
-   if(verified&&['ordered','received'].includes(rec.state)&&day(rec.orderDate)&&rec.orderDate<=rec.checkedOn&&str(rec.orderReference)&&(rec.state==='ordered'?rec.actualArrivalDate==null:day(rec.actualArrivalDate)&&rec.actualArrivalDate>=rec.orderDate&&rec.actualArrivalDate<=rec.checkedOn)){
-    row.procurementState=rec.state;row.orderReference=rec.orderReference;row.newOrderSuggested=false;
-    if(rec.state==='ordered'&&!day(rec.confirmedDeliveryDate))row.warnings.push('発注済み・納期未確認');
-    const delivery=rec.state==='received'?rec.actualArrivalDate:rec.confirmedDeliveryDate;
+   const records=s.procurementRecords.filter(r=>r?.demandKey===key);
+   // Same existing procurement validation/thresholds; early rows are advisory.
+   const proc=records.every(same)?procurementState(records,s.asOf):{state:'発注状況未確認',problem:'購買記録版未確認'};
+   const verifiedOrder=proc.state.startsWith('発注済み')||proc.state==='搬入済み';
+   row.procurementState=proc.state==='未発注'?'not-ordered':proc.state==='搬入済み'?'received':verifiedOrder?'ordered':'unknown';
+   row.procurementEvidence=proc;
+   row.newOrderSuggested=row.procurementState==='not-ordered';
+   if(row.procurementState==='unknown')row.warnings.push('購買履歴照合必要・重複発注防止');
+   if(proc.problem)row.warnings.push(proc.problem);
+   if(verifiedOrder){
+    row.orderReference=proc.orderReference;
+    if(proc.state==='発注済み・納期未回答')row.warnings.push('発注済み・納期未確認');
+    const delivery=proc.actualArrivalDate??proc.confirmedDeliveryDate??proc.estimatedDeliveryDate;
     if(day(delivery)&&delivery>final.useStart)row.warnings.push('最終径使用開始までの後継確保遅延');
     if(day(delivery)&&final.useEnd&&delivery>final.useEnd)row.warnings.push('離脱期限超過見込み');
-   }else if(verified&&rec.state==='not-ordered'&&rec.checkedOn===s.asOf&&rec.orderDate==null&&rec.actualArrivalDate==null&&rec.orderReference==null){
-    row.procurementState='not-ordered';row.newOrderSuggested=true;
-   }else{row.procurementState='unknown';row.newOrderSuggested=false;row.warnings.push('購買履歴照合必要・重複発注防止');}
+    if(proc.state==='搬入済み')row.warnings.push('現物組込・適合は別途確認');
+   }
    row.daysToIdeal=(Date.parse(ideal)-Date.parse(s.asOf))/86400000;
    row.daysToLatest=latest?(Date.parse(latest)-Date.parse(s.asOf))/86400000:null;
-   if(row.daysToIdeal<=0&&row.procurementState!=='received')row.warnings.push(row.daysToIdeal===0?'理想発注期限当日':'理想発注期限超過');
-   if(row.daysToLatest!==null&&row.daysToLatest<=0&&row.procurementState!=='received')row.warnings.push(row.daysToLatest===0?'最遅発注期限当日':'最遅発注期限超過');
+   const warn=thresholds(s.warningSettings,stand);
+   row.warningDays=warn.days;row.warningSettingsApproved=false;
+   if(!warn.days)row.warnings.push('警告設定未確認');
+   if(!verifiedOrder){
+    if(row.daysToIdeal<=0)row.warnings.push(row.daysToIdeal===0?'理想発注期限当日':'理想発注期限超過');
+    else if(warn.days&&row.daysToIdeal<=warn.days[0])row.warnings.push('理想期限：'+deadlineLevel(row.daysToIdeal,warn.days));
+    if(row.daysToLatest!==null&&row.daysToLatest<=0)row.warnings.push(row.daysToLatest===0?'最遅発注期限当日':'最遅発注期限超過');
+   }
   }
  }
  return {...out,coveredStands:covered,openingIndividuals:rows.length,diameterResolvedCount:rows.filter(r=>r.remainingReworks!==null).length,datedGuidanceCount:rows.filter(r=>r.idealOrderBy).length,unmatchedProcurementRecords:s.procurementRecords.filter(r=>!rows.some(z=>z.demandKey===r.demandKey)).map(copy)};
