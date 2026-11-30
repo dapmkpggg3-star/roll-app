@@ -31,8 +31,8 @@ function previewOriginalAnnualTemplate(input={},template={}){
  for(const d of detail){
   if(d[13]!=='集計採用'&&d[13]!=='発注期限目安')continue;
   const [detailNo,label,roll,kind,status,date,month]=d,stand=label.slice(1),mi=annual[2].indexOf(month)-2;
+  if(kind==='後継発注期限'){out.purchaseGuidance.push({stand,roll,detailNo,orderDeadline:date,month,inFiscalYear:mi>=0&&mi<=11,accountingMonth:null,accountingStatus:'要確認',reason:'購入欄の会計月未確認・発注期限は別紙'});continue;}
   if(mi<0||mi>11)continue;
-  if(kind==='後継発注期限'){out.purchaseGuidance.push({stand,roll,detailNo,orderDeadline:date,month,accountingMonth:null,reason:'購入欄の会計月未確認・発注期限は別紙'});continue;}
   if(!str(roll)||/^[=+\-@]/.test(roll)||/[\r\n]/.test(roll)||!['実績','予測'].includes(status)){hold('ロール番号・実績予測区分未確認',{detailNo});continue;}
   const row=kind==='改削搬入'?Number(stand)+layout.firstRollRow-2:kind==='新品払出'?getIssueRow(stand):null;
   if(!row){hold('原帳票の払出行割当未確認',{stand,month,detailNo});continue;}
