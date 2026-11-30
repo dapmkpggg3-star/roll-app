@@ -24,7 +24,8 @@ function selfTest(api){
  const future=get(mut(z=>z.throughDate='2027-09-30'));
  const late=get(mut(z=>z.timelines[0].periods[0].inboundDate='2027-06-20'));
  const ordered=get(mut(z=>Object.assign(z.procurementRecords[0],{state:'ordered',orderDate:'2027-03-31',orderReference:'anon-order',confirmedDeliveryDate:'2027-11-01'})));
- const duplicate=get(mut(z=>z.procurementRecords.push(copy(z.procurementRecords[0]))));
+ const duplicate=get(mut(z=>z.procurementRecords.push({...copy(z.procurementRecords[0]),state:'ordered',orderDate:'2027-03-31',orderReference:'other'})));
+ const early=get(mut(z=>{z.asOf='2027-02-01';z.roster.forEach(q=>q.diameter.measuredDate=z.asOf);z.history.forEach(q=>q.inboundDate='2027-01-01');z.timelines[0].periods[0].useStart=z.asOf;z.procurementRecords[0].checkedOn=z.asOf;}));
  const noHistory=get(mut(z=>z.history=z.history.filter(q=>q.stand!=='17')));
  const missingExit=get(mut(z=>delete z.timelines[0].periods[2].useEnd));
  const badRole=mut(z=>z.roster.pop());
@@ -35,7 +36,8 @@ function selfTest(api){
  ['monthly revision advances both deadlines and keeps original',revision.idealOrderBy==='2027-03-25'&&revision.latestOrderBy==='2027-05-25'&&a.idealOrderBy==='2027-04-01'],
  ['equality boundary stays review',boundary.boundaryReview&&boundary.finalUseDiameter===406&&boundary.warnings.some(q=>q.includes('境界'))],
  ['partial horizon or missing dates not fabricated',[missing,future,late].every(q=>q.idealOrderBy===null&&q.warnings.length>0)],
- ['ordered no duplicate and delivery warning',ordered.procurementState==='ordered'&&!ordered.newOrderSuggested&&ordered.warnings.includes('最終径使用開始までの後継確保遅延')],
+ ['ordered no duplicate and delivery warning',ordered.procurementState==='ordered'&&!ordered.newOrderSuggested&&ordered.warnings.includes('最終径使用開始までの後継確保遅延')&&!ordered.warnings.includes('理想発注期限当日')],
+ ['predeadline warning from existing provisional thresholds',early.daysToIdeal===59&&early.warnings.includes('理想期限：発注準備確認')&&!early.warningSettingsApproved],
  ['duplicate record no new order',duplicate.procurementState==='unknown'&&!duplicate.newOrderSuggested],
  ['unknown cut not zero',noHistory.remainingReworks===null&&noHistory.idealOrderBy===null],
  ['known ideal with unknown exit retained',missingExit.idealOrderBy==='2027-04-01'&&missingExit.latestOrderBy===null&&missingExit.retirementMonth===null],
