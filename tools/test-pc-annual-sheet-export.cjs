@@ -10,7 +10,13 @@ function fixture(){
 function selfTest(){
  const x=fixture(),before=JSON.stringify(x),r=buildPcAnnualSheets(x),[a,readable,raw,c,d]=r.sheets; const b={values:raw.values.map(v=>v.slice(1))};
  const row=(k,t)=>a.values.find(v=>v[0]==='#'+k&&v[1]===t);
+ const shifted=fixture();shifted.fiscalYear=2028;shifted.asOf='2028-04-02';shifted.actualEvents[0].date='2028-04-01';
+ const cross=buildPcAnnualSheets(shifted).sheets[2].values.slice(1).filter(v=>v[6]==='rework-inbound');
+ const outside=fixture();outside.startMonth='2025-01';
+ const held=buildPcAnnualSheets(outside);
  return [
+ ['out-of-window forecast withheld, actual and order guidance retained',held.sheets[0].values.some(v=>v[0]==='#8'&&v[1]==='改削搬入'&&v[9]==='実1')&&!held.cellLinks.some(l=>l.stand==='8'&&l.month==='2027-09')&&held.cellLinks.some(l=>l.stand==='9')&&held.sheets[1].values.some(v=>v[3]==='新品払出'&&v[13]==='参照履歴')&&held.sheets[3].values.some(v=>v[2].includes('2027-09'))],
+ ['superseded forecast and actual each use their own fiscal month',cross.some(v=>v[7]==='forecast'&&v[15]==='年度外'&&v[16]==='参照履歴')&&cross.some(v=>v[7]==='actual'&&v[15]==='対象'&&v[16]==='集計採用')],
  ['Japanese readable labels and no raw identity',readable.values.slice(1).every(v=>['改削搬入','新品払出','後継発注期限'].includes(v[3])&&['実績','予測'].includes(v[4])&&!String(v[2]).startsWith('['))],
  ['raw IDs retained separately',raw.hiddenByDefault===true&&raw.values.some(v=>String(v[1]).includes('rework-inbound'))],
  ['readable reference and source link',r.cellLinks.length===3&&r.cellLinks.every(l=>readable.values.some(v=>v[0]===l.detailNo))&&r.cellLinks.some(l=>l.stand==='8'&&l.row===22&&l.column===10)],
