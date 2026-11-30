@@ -18,6 +18,7 @@ function selfTest(api){
  const missing=mut((a,b,c,d)=>d.days.shift());
  const unclear=mut((a,b,c,d)=>d.days[1].operatingHours=3);
  const badCalendar=mut((a,b,c,d)=>d.calendarVerified=false);
+ const staleRows=mut((a,b)=>b.physicalDemand.rows.filter(z=>z.stand==='17').forEach(z=>z.operatingRunsUpperBound=999));
  const beforeOld=prior.endingUsage.filter(z=>z.rollId==='R17-1');
  const u=r.whatIf?.usage||[];
  return [
@@ -27,6 +28,7 @@ function selfTest(api){
  ['old ledger preserved without reset',JSON.stringify(u.filter(z=>z.rollId==='R17-1'))===JSON.stringify(beforeOld)],
  ['three roles and assembled used reserve retained',r.whatIf?.roles.length===3&&r.whatIf.roles.find(z=>z.status==='used-standby').chockAssembled===true],
  ['current size zero distinct from all-size unknown',r.reserveReview[0]?.currentSizeEligibleCount===0&&r.reserveReview[0].assembledCount===1&&r.reserveReview[0].allSizeEmergencyCount===null&&r.reserveReview[0].otherSizeGradeUpperBounds.some(z=>z.size==='D13'&&z.upperBound>0)],
+ ['stale reserve summary cannot override recomputed exhaustion',staleRows.reserveReview[0]?.currentSizeEligibleCount===0],
  ['short or occupied slot held without counterfactual replay',!short.whatIf&&!busy.whatIf],
  ['production on stop, missing day, ambiguous shift held',[noStop,missing,unclear].every(z=>!z.whatIf&&!z.allocation)],
  ['unverified calendar held',!badCalendar.whatIf&&!badCalendar.allocation],
