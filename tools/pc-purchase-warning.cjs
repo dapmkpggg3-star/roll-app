@@ -79,4 +79,4 @@ function previewPcPurchaseWarnings(input={}){
  }
  return result;
 }
-module.exports={previewPcPurchaseWarnings,orderDeadline};
+module.exports={previewPcPurchaseWarnings,orderDeadline,thresholds,deadlineLevel,procurementState};
