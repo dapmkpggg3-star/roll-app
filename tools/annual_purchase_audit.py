@@ -54,12 +54,15 @@ def audit(sheet):
                 references.append(cell.coordinate)
         stated = sheet.cell(number, 28).value
         initial = sheet.cell(number, 31).value
+        # Unresolved identities keep pieces=None (never coerce unknown to 0).
         pieces = None if unresolved else 2 * len(references)
         initial_number = type(initial) in (int, float)
         rows.append(dict(stand=stand, sources=references, unresolved=unresolved,
+                         identities=sorted(identities, key=int),
                          pieces=pieces, stated=stated, initial=initial,
                          delta_from_initial=pieces-initial if pieces is not None and initial_number else None,
-                         source_delta=sheet.cell(number, 34).value))
+                         source_delta=sheet.cell(number, 34).value,
+                         accounting_month=None))
     else:
         raise ValueError('購入欄の集計行がありません')
     if not rows:

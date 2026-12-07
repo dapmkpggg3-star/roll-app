@@ -18,6 +18,8 @@ class PurchaseAuditTest(unittest.TestCase):
         self.sheet['D5'] = '#2-101\n#2-102（予）'
         row = audit(self.sheet)[0]
         self.assertEqual((row['pieces'], row['delta_from_initial']), (4, 2))
+        self.assertEqual(row['identities'], ['101', '102'])
+        self.assertIsNone(row['accounting_month'])
 
     def test_ambiguous_identity(self):
         self.sheet['D5'] = '#2-101'
