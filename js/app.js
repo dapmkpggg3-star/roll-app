@@ -1048,33 +1048,60 @@ function updateCoatingStatusFieldState(status) {
     }
 }
 
+// Rotate only ISO-dated automatic copies. Restore points and sync baselines are independent.
+function rollHistoryKeys() {
+    return Object.keys(localStorage)
+        .filter(key => /^roles_backup_\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(key))
+        .sort();
+}
+
+function isRollQuotaError(error) {
+    return error && (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED');
+}
+
+function writeRollStorage(key, value) {
+    // A failed setItem leaves the existing value intact. Retry one snapshot at a time.
+    const older = rollHistoryKeys();
+    for (;;) {
+        try {
+            localStorage.setItem(key, value);
+            return;
+        } catch (error) {
+            if (!isRollQuotaError(error)) throw error;
+            if (!older.length) {
+                const message = '端末の保存容量が不足しています。保存・同期の完了を確認できません。画面を閉じず、データを消去せずに変更内容を控えてください。';
+                if (typeof setSyncMessage === 'function') setSyncMessage(message, true);
+                alert(message);
+                throw new Error(message);
+            }
+            localStorage.removeItem(older.shift());
+        }
+    }
+}
+
 function saveLocalRoles() {
+    const next = JSON.stringify(roles);
+    const current = localStorage.getItem('roles');
+    if (next === current) return;
+    const stamp = new Date().toISOString();
+    if (current && current !== '[]') {
+        writeRollStorage('roles_backup_latest', current);
+        writeRollStorage('roles_backup_saved_at', stamp);
+    }
+    writeRollStorage('roles', next);
 
-    const currentRoles = localStorage.getItem('roles');
-
-if (currentRoles) {
-    localStorage.setItem('roles_backup_latest', currentRoles);
-
-    localStorage.setItem('roles_backup_saved_at', new Date().toISOString());
-}
-const historyKey = `roles_backup_${new Date().toISOString()}`;
-localStorage.setItem(historyKey, currentRoles || '[]');
-const backupKeys = Object.keys(localStorage)
-    .filter(key => key.startsWith('roles_backup_') && !key.startsWith('roles_backup_before_restore_'))
-    .sort();
-
-if (backupKeys.length > 20) {
-    const oldKeys = backupKeys.slice(0, backupKeys.length - 20);
-
-    oldKeys.forEach(key => {
-        localStorage.removeItem(key);
-    });
-}
-    console.log('ROLL_DEBUG_SAVE_LOCAL_BEFORE_WRITE', {
-        rolesLength: roles.length,
-        tail5: roles.slice(-5).map(getDebugRoleSnapshot)
-    });
-    localStorage.setItem('roles', JSON.stringify(roles));
+    // The latest backup is already protected. Extra history must never block sync.
+    if (!current || current === '[]') return;
+    try {
+        const keys = rollHistoryKeys();
+        if (keys.length && localStorage.getItem(keys[keys.length - 1]) === current) return;
+        const key = 'roles_backup_' + stamp;
+        if (localStorage.getItem(key) !== null) return;
+        while (keys.length >= 20) localStorage.removeItem(keys.shift());
+        localStorage.setItem(key, current);
+    } catch (error) {
+        console.warn('端末保存済み。追加の自動履歴は作成できませんでした。', error.name);
+    }
 }
 
 function normalizeWorkProgressStepState(value) {
@@ -2722,7 +2749,7 @@ function loadLocalRoles() {
             requestSent: role.requestSent === true || isWorkProgressStepDone(workProgress, 'vendorSentAt')
         };
     });
-    migrateLegacyThreeSetManagementReworkChecklistToRoles();
+    if (migrateLegacyThreeSetManagementReworkChecklistToRoles()) saveLocalRoles();
     fixOnlineDuplicates();
     const ids = roles.map(r => Number(r.id) || 0);
     nextId = ids.length > 0 ? Math.max(...ids) + 1 : 1;
@@ -2741,7 +2768,6 @@ function fixOnlineDuplicates() {
             console.warn('オンライン重複を検出しました。ステータスは自動変更せず保持します。', onlineRoles.map(role => role.name));
         }
     });
-    saveLocalRoles();
 }
 
 function getGroup(name) {
@@ -3328,36 +3354,37 @@ function getRoleInfoHtml(role, formattedDate) {
     const orderExpectedDeliveryDate = getRoleOrderExpectedDeliveryDate(role);
     const assemblyInstructionDue = getRoleAssemblyInstructionDue(role);
     const coatingDisplay = getCoatingStatusDisplay(role);
-    const rows = [
-        ['使用開始日', formatUseStartDate(role.useStartDate)]
-    ];
+    const status = String(role.status || '').trim();
+    const start = getUseStartDateInputValue(role.useStartDate);
+    const rows = [];
+    const currentEnd = useEndDate && (!start || useEndDate >= start) ? useEndDate : '';
+    const currentDispatch = dispatchDate && (!start || dispatchDate >= start)
+        && (!currentEnd || dispatchDate >= currentEnd) ? dispatchDate : '';
 
-    if (useEndDate) {
-        rows.push(['使用終了日', formatDateForDisplay(useEndDate)]);
+    if (status === ONLINE_STATUS) {
+        rows.push(['使用開始日', formatUseStartDate(role.useStartDate)]);
+    } else if (isUsedSpareStatus(status)) {
+        rows.push(['使用終了日', currentEnd ? formatDateForDisplay(currentEnd) : '未登録']);
+    } else if (status === REWORK_READY_STATUS) {
+        rows.push(['搬出予定日', currentDispatch ? formatDateForDisplay(currentDispatch) : '未登録']);
+    } else if (status === REWORKING_STATUS) {
+        rows.push(['搬出日', currentDispatch ? formatDateForDisplay(currentDispatch) : '要確認']);
+        if (currentDispatch && arrivalDate && arrivalDate >= currentDispatch) {
+            rows.push(['搬入日（実績/確定）', formatDateForDisplay(arrivalDate)]);
+        } else if (currentDispatch) {
+            rows.push(['仮搬入予定', formatDateForDisplay(getTemporaryInboundPlanDate(currentDispatch))]);
+        }
+    } else if (status === NEW_READY_STATUS) {
+        const due = normalizeAssemblyInstructionDueDateInput(assemblyInstructionDue);
+        const stale = due && [start, currentEnd, currentDispatch].some(date => date && due < date);
+        rows.push(['組替指示期限', stale ? '要確認' : (assemblyInstructionDue ? formatAssemblyInstructionDueForDisplay(assemblyInstructionDue) : '未登録')]);
+    } else if (status === ORDERED_WAITING_STATUS) {
+        rows.push(['納入予定日', orderExpectedDeliveryDate ? formatDateForDisplay(orderExpectedDeliveryDate) : '未登録']);
     }
 
     rows.push(['最終更新', formattedDate]);
-
     if (coatingDisplay) {
         rows.push(['溶射状態', coatingDisplay.note ? `${coatingDisplay.label} / ${coatingDisplay.note}` : coatingDisplay.label]);
-    }
-
-    if (dispatchDate) {
-        rows.push(['搬出日', formatDateForDisplay(dispatchDate)]);
-    }
-
-    if (arrivalDate) {
-        rows.push(['搬入日（実績/確定）', formatDateForDisplay(arrivalDate)]);
-    } else if (dispatchDate) {
-        rows.push(['仮搬入予定', formatDateForDisplay(getTemporaryInboundPlanDate(dispatchDate))]);
-    }
-
-    if (normalizeRoleStatusValue(role.status) === ORDERED_WAITING_STATUS && orderExpectedDeliveryDate) {
-        rows.push(['納入予定日', formatDateForDisplay(orderExpectedDeliveryDate)]);
-    }
-
-    if (assemblyInstructionDue) {
-        rows.push(['組替指示期限', formatAssemblyInstructionDueForDisplay(assemblyInstructionDue)]);
     }
 
     if (hasDisplayMemo(role.memo)) {
@@ -8172,11 +8199,12 @@ console.log('バックアップ一覧', backupKeys);
     return;
 }
 const beforeRestoreKey = `roles_backup_before_restore_${new Date().toISOString()}`;
-localStorage.setItem(beforeRestoreKey, localStorage.getItem('roles') || '[]');
+writeRollStorage(beforeRestoreKey, localStorage.getItem('roles') || '[]');
+writeRollStorage('roles', JSON.stringify(restoredRoles));
 roles = restoredRoles;
 const ids = roles.map(r => Number(r.id) || 0);
 nextId = ids.length > 0 ? Math.max(...ids) + 1 : 1;
-localStorage.setItem('roles', JSON.stringify(roles));
+
 
     renderRoles();
 

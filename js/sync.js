@@ -226,7 +226,7 @@ function setDeletedRoleIds(ids) {
             .filter(id => id !== '')
     ));
 
-    localStorage.setItem(DELETED_ROLE_IDS_KEY, JSON.stringify(normalizedIds));
+    writeRollStorage(DELETED_ROLE_IDS_KEY, JSON.stringify(normalizedIds));
     return normalizedIds;
 }
 
@@ -251,7 +251,7 @@ function saveLastSuccessfulSyncCount(count) {
         return;
     }
 
-    localStorage.setItem(LAST_SUCCESSFUL_SYNC_COUNT_KEY, String(count));
+    writeRollStorage(LAST_SUCCESSFUL_SYNC_COUNT_KEY, String(count));
 }
 
 function getSyncCountBaseline(counts) {
@@ -944,11 +944,30 @@ async function fetchData() {
         }
 
         const deletedRoleIds = getDeletedRoleIds();
+        // A read must not silently replace unsent local edits after a failed sync.
+        const remoteByKey = new Map(data.roles.map(row => [getRoleMergeKey(row), row]));
+        const pending = parseStoredJsonArray('roles').filter(row => {
+            if (!row || isRoleMarkedDeleted(row, deletedRoleIds)) return false;
+            const remote = remoteByKey.get(getRoleMergeKey(row));
+            const localTime = getRoleUpdatedAtTimestamp(row);
+            const remoteTime = getRoleUpdatedAtTimestamp(remote);
+            return !remote || (localTime !== null && (remoteTime === null || localTime > remoteTime));
+        });
+        if (pending.length) {
+            setSyncMessage('端末のほうが新しい、または台帳にないデータが' + pending.length + '件あり、自動読込を保留しました。CSVを保存し、差分を確認してから同期してください。', true);
+            return;
+        }
+        const previousLocalRoles = roles;
         roles = data.roles
             .map(normalizeRole)
             .filter(role => !isRoleMarkedDeleted(role, deletedRoleIds));
-        fixOnlineDuplicates();
-        saveLocalRoles();
+        try {
+            fixOnlineDuplicates();
+            saveLocalRoles();
+        } catch (error) {
+            roles = previousLocalRoles;
+            throw error;
+        }
         const ids = roles.map(r => Number(r.id) || 0);
         nextId = ids.length > 0 ? Math.max(...ids) + 1 : 1;
         renderRoles();
@@ -957,7 +976,7 @@ async function fetchData() {
         }
     } catch (error) {
         console.error('loadRemoteRoles error:', error);
-        setSyncMessage((error.message || 'スプレッドシート同期に失敗しました。') + ' ブラウザ内のデータは残っています。', true);
+        setSyncMessage(error.message || '同期の完了を確認できません。端末データを削除せず、同期状況を確認してください。', true);
         renderRoles();
     }
 }
@@ -1308,8 +1327,8 @@ async function syncRoles() {
         roles = sortedMergedRoles;
         saveLocalRoles();
 
-        localStorage.setItem('roles_backup_before_sync', JSON.stringify(sortedMergedRoles));
-        localStorage.setItem('roles_backup_before_sync_saved_at', new Date().toISOString());
+        writeRollStorage('roles_backup_before_sync', JSON.stringify(sortedMergedRoles));
+        writeRollStorage('roles_backup_before_sync_saved_at', new Date().toISOString());
 
         setSyncMessage('スプレッドシートと同期中です...');
 
@@ -1338,7 +1357,7 @@ async function syncRoles() {
         }
     } catch (error) {
         console.error('syncRoles error:', error);
-        setSyncMessage((error.message || 'スプレッドシート同期に失敗しました。') + ' ブラウザ内のデータは残っています。', true);
+        setSyncMessage(error.message || '同期の完了を確認できません。端末データを削除せず、同期状況を確認してください。', true);
     } finally {
         isSyncing = false;
         setSyncButtonBusy(false);
@@ -1381,7 +1400,7 @@ function updateLastSyncTimeDisplay() {
 }
 
 function saveLastSyncAt() {
-    localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString());
+    writeRollStorage(LAST_SYNC_KEY, new Date().toISOString());
     updateLastSyncTimeDisplay();
 }
 

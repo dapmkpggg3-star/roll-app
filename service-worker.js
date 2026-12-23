@@ -1,4 +1,4 @@
-const CACHE_NAME = 'roll-app-v59-summary-counts';
+const CACHE_NAME = 'roll-app-v60-cards-storage';
 const CACHE_PREFIX = 'roll-app-';
 const urlsToCache = [
   '/roll-app/',
