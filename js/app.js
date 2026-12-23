@@ -174,6 +174,7 @@ function login() {
 function logout() {
     if (confirm('ログアウトしますか？')) {
         localStorage.removeItem('isLoggedIn');
+        window.Roll61?.clear();
         checkLoginStatus();
     }
 }
@@ -346,7 +347,7 @@ function setupOperatorSelect() {
 
     const selected = getStoredOperator();
     select.innerHTML = [
-        '<option value="">選択してください</option>',
+        '<option value="">担当者</option>',
         ...OPERATORS.map(operator => `<option value="${operator.id}">${operator.name}</option>`)
     ].join('');
     select.value = selected ? selected.id : '';
@@ -1065,12 +1066,17 @@ function writeRollStorage(key, value) {
     for (;;) {
         try {
             localStorage.setItem(key, value);
+            if (key === 'roles') window.Roll61?.local();
             return;
         } catch (error) {
-            if (!isRollQuotaError(error)) throw error;
+            if (!isRollQuotaError(error)) {
+                window.Roll61?.fail();
+                throw error;
+            }
             if (!older.length) {
                 const message = '端末の保存容量が不足しています。保存・同期の完了を確認できません。画面を閉じず、データを消去せずに変更内容を控えてください。';
                 if (typeof setSyncMessage === 'function') setSyncMessage(message, true);
+                window.Roll61?.fail();
                 alert(message);
                 throw new Error(message);
             }
@@ -2202,6 +2208,8 @@ function applyWorseStandRisk(riskByStand, standKey, risk, reason) {
 function createStandSupplySummary() {
     return {
         onlineCount: 0,
+        checkedCount: 0,
+        needsFitCheck: 0,
         newSpareCount: 0,
         usedSpareCount: 0,
         reworkingCount: 0,
@@ -2239,6 +2247,8 @@ function getStandSupplySummaries(allRoles, dangerItems) {
         }
 
         const status = String(role.status || '').trim();
+        if (window.Roll61?.ready(role)) summary.checkedCount++;
+        else if (window.Roll61?.canCheck(role)) summary.needsFitCheck++;
 
         if (status === ONLINE_STATUS) {
             summary.onlineCount += 1;
@@ -2286,16 +2296,19 @@ function getStandSupplySummaries(allRoles, dangerItems) {
 }
 
 function getStandSupplyRisk(summary) {
-    const usableSpareCount = summary.newSpareCount + summary.usedSpareCount;
+    const usableSpareCount = summary.checkedCount || 0;
     const pendingSpareCount = summary.reworkingCount + summary.reworkWaitingCount;
 
     if (summary.onlineDangerRollCount > 0 && usableSpareCount === 0) {
         return {
             risk: STAND_RISK_LEVELS.danger,
-            reason: 'オンライン危険ロールあり、使用可能予備なし'
+            reason: 'オンライン危険ロールあり、適合確認済み予備なし'
         };
     }
 
+    if (summary.onlineCount > 1) {
+        return {risk: STAND_RISK_LEVELS.danger, reason: 'オンライン重複'};
+    }
     if (summary.onlineCount === 0) {
         return {
             risk: STAND_RISK_LEVELS.danger,
@@ -2306,21 +2319,24 @@ function getStandSupplyRisk(summary) {
     if (summary.onlineActionRollCount > 0 && usableSpareCount === 0) {
         return {
             risk: STAND_RISK_LEVELS.action,
-            reason: 'オンライン残り1回、使用可能予備なし'
+            reason: 'オンライン残り1回、適合確認済み予備なし'
         };
     }
 
+    if (usableSpareCount === 0 && summary.needsFitCheck && !summary.onlineWarningRollCount) {
+        return {risk: STAND_RISK_LEVELS.pending, reason: '予備の適合未確認'};
+    }
     if (usableSpareCount === 0 && pendingSpareCount > 0) {
         return {
             risk: STAND_RISK_LEVELS.warning,
-            reason: '予備はあるが即使用可能予備なし'
+            reason: '改削待ち・改削中あり、適合確認済み予備なし'
         };
     }
 
     if (summary.onlineCount > 0 && usableSpareCount <= 1) {
         return {
             risk: STAND_RISK_LEVELS.action,
-            reason: usableSpareCount === 0 ? 'オンラインあり、使用可能予備なし' : 'オンラインあり、予備1本のみ'
+            reason: usableSpareCount === 0 ? 'オンラインあり、適合確認済み予備なし' : 'オンラインあり、確認済み予備1セット'
         };
     }
 
@@ -6927,6 +6943,7 @@ function setWorkshopBoardOpen(isOpen) {
     }
 
     updateWorkshopBoard(roles);
+    if (document.getElementById('bar61')) window.Roll61?.nav();
 }
 
 function toggleWorkshopBoard() {
@@ -7242,6 +7259,7 @@ function showToast(message) {
 
 function scrollToRoleCard(roleId, fallbackScrollY = null, options = {}) {
     window.setTimeout(() => {
+        window.Roll61?.showRow(roleId);
         const targetRow = document.getElementById(`role-${roleId}`);
 
         if (targetRow) {
@@ -7399,6 +7417,7 @@ function renderRoles() {
             countInfo.textContent = '';
         }
     }
+    if (window.Roll61?.draw(visibleRoles)) return;
     if (visibleRoles.length === 0) {
         const message = getEmptyRoleListMessage();
         roleList.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 40px; color: #999;">${message}</td></tr>`;
@@ -7660,10 +7679,7 @@ function editRole(id) {
     document.getElementById('role-memo').value = role.memo || '';
     
     setEditModeUi(role);
-    window.scrollTo({
-  top: 0,
-  behavior: 'smooth'
-});
+    document.getElementById('role-form').scrollIntoView({block:'start'});
 }
 
 function updateRole() {
@@ -7906,7 +7922,7 @@ function updateRole() {
     syncRoles();
     showToast(autoChangedRoles.length > 0
         ? '同一スタンドの中古予備を「改削行き（搬出可能）」へ自動変更しました。'
-        : '更新しました');
+        : '端末に保存しました。同期状態は上部で確認してください');
 
 setTimeout(() => {
   updatedRoleId = null;
@@ -8094,6 +8110,7 @@ function deleteRole(id) {
 }
 
 // 初期表示
+window.Roll61?.boot();
 checkLoginStatus();
 
 const searchInput = document.getElementById('role-search');

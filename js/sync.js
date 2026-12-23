@@ -513,6 +513,7 @@ function normalizeCoatingStatusForSync(value, status) {
 }
 
 function setSyncMessage(message, isError = false) {
+    window.Roll61?.message(String(message), isError);
     const syncEl = document.getElementById('sync-message');
     if (syncEl) {
         syncEl.textContent = message;
@@ -1228,6 +1229,7 @@ async function syncRoles() {
     }
 
     isSyncing = true;
+    window.Roll61?.status('同期中…','pending');
     setSyncButtonBusy(true);
 
     try {
@@ -1332,6 +1334,8 @@ async function syncRoles() {
 
         setSyncMessage('スプレッドシートと同期中です...');
 
+        const submittedSignature = getLocalStorageSyncSignature();
+        window.Roll61?.status('同期中…','pending');
         const ok = await saveData(sortedMergedRoles);
 
         if (ok) {
@@ -1340,6 +1344,11 @@ async function syncRoles() {
             lastSavedRemoteRoleCount = savedRemoteRoles.length;
             logSyncSaveDebugCounts(lastSavedRemoteRoleCount);
             verifySavedRoles(mergedRoles, savedRemoteRoles);
+            if (submittedSignature !== getLocalStorageSyncSignature()) {
+                window.Roll61?.status('再同期が必要','pending');
+                setSyncMessage('送信後に変更があります。内容を確認してください。', true);
+                return;
+            }
             clearDeletedRoleIds(pendingDeletedRoleIds);
             saveLastSuccessfulSyncCount(savedRemoteRoles.length);
             saveLastSyncAt();
