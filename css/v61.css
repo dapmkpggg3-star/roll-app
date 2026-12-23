@@ -189,3 +189,33 @@ body:has(.ready61) #pageScrollToggleBtn{display:none!important}
  #bar61 .state61[data-state=pending] svg{display:none}
  #main-screen #stands61 .headline{cursor:pointer}
 }
+
+#main-screen.ready61.issues63 :is(#tools61,#role-count,.search-bar){display:none!important}
+#tasks63{background:white;border-radius:12px;border:1px solid #c7d6e3;margin-top:8px;overflow:hidden}
+#tasks63 .top63,#tasks63 .lanes63{display:flex;align-items:center;flex-wrap:wrap;padding:15px 18px 0;gap:10px}
+#tasks63 h2{font-size:23px;margin:0;color:#0b2542}
+#tasks63 .top63 span{color:#506780;margin-right:auto}
+#tasks63 p{font-size:14px;color:#425b74;margin:12px 18px}
+#main-screen #tasks63 button[aria-pressed=true]{background:#103751;color:white;border-color:#103751}
+#tasks63 .line63{display:grid;grid-template-columns:85px minmax(148px,1fr) minmax(187px,1.2fr) minmax(230px,2.5fr) 104px;align-items:center;gap:12px;padding:13px 18px;border-top:1px solid #dae4ed;overflow-wrap:anywhere}
+#tasks63 .header63{background:#eaf1f7;font-weight:700;color:#26486b;font-size:14px;padding-block:9px}
+#tasks63 small{display:block;font-size:13px;color:#506780;margin-top:3px}
+#tasks63 .tag63{border-radius:6px;text-align:center;padding:5px;font-size:14px;font-weight:bold}
+#tasks63 .p0{background:#9e1d2b;color:white}
+#tasks63 .p1{background:#ffebe4;color:#992f0d}
+#tasks63 .p2{background:#fff2c7;color:#755000}
+#tasks63 .p3{background:#e4eef9;color:#214976}
+#tasks63 .action63{font-weight:650}
+#tasks63 .action63 small{font-weight:500}
+#tasks63 .empty63{padding:32px;text-align:center}
+#stands61 .focus63{outline:3px solid #007f74;outline-offset:-3px}
+@media(max-width:890px){
+ #tasks63 .header63{display:none}
+ #tasks63 .line63:not(.header63){grid-template-columns:78px 1fr auto;gap:8px;padding:12px}
+ #tasks63 .when63,#tasks63 .action63{grid-column:1/-1}
+ #tasks63 .when63 small{display:inline;margin-left:7px}
+ #tasks63 .line63 button{grid-column:3;grid-row:1;font-size:13px;padding:5px}
+ #tasks63 .top63,#tasks63 .lanes63{padding:12px 10px 0;gap:6px}
+ #tasks63 .lanes63 button{font-size:14px;padding:6px 9px}
+ #tasks63 p{margin:10px;font-size:13px}
+}

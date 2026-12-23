@@ -1,4 +1,4 @@
-const CACHE_NAME = 'roll-app-v62-annual-fit';
+const CACHE_NAME = 'roll-app-v63-actions';
 const CACHE_PREFIX = 'roll-app-';
 const urlsToCache = [
   '/roll-app/',
