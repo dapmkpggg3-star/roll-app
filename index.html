@@ -10,9 +10,9 @@
     <meta name="apple-mobile-web-app-title" content="ロール管理">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" sizes="192x192" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%23667eea' width='192' height='192'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-size='96' fill='white' font-family='Arial'>📋</text></svg>">
-    <title>ロール管理アプリ v63</title>
+    <title>ロール管理アプリ v64</title>
     <link rel="stylesheet" href="css/styles.css?v=20261025-summary-counts">
-<link rel="stylesheet" href="css/v61.css?v=63">
+<link rel="stylesheet" href="css/v61.css?v=64">
 </head>
 <body>
     <div id="app-update-notice" class="app-update-notice" hidden>
@@ -76,6 +76,10 @@
                         <div class="summary-card status-working" onclick="setSummaryFilter('改削中')">
                             <span class="summary-label">改削中</span>
                             <span id="summary-reworking" class="summary-count">0件</span>
+                        </div>
+                        <div class="summary-card status-spraying" onclick="setSummaryFilter('ロール溶射中')">
+                            <span class="summary-label">ロール溶射中</span>
+                            <span id="summary-spraying" class="summary-count">0件</span>
                         </div>
                         <div class="summary-card status-other" onclick="setSummaryFilter('新品予備（組替可能）')">
                             <span class="summary-label">新品予備（組替可能）</span>
@@ -211,6 +215,7 @@
                         <option value="allIncludingStored">全件（保管・退役を含む）</option>
 <option value="オンライン">オンライン</option>
 <option value="改削中">改削中</option>
+<option value="ロール溶射中">ロール溶射中</option>
 <option value="中古予備（バラシ前）">中古予備（バラシ前）</option>
 <option value="改削行き（搬出可能）">改削行き（搬出可能）</option>
 <option value="新品予備（組替可能）">新品予備（組替可能）</option>
@@ -250,6 +255,7 @@
                             <option value="中古予備（バラシ前）">中古予備（バラシ前）</option>
                             <option value="改削行き（搬出可能）">改削行き（搬出可能）</option>
                             <option value="改削中">改削中</option>
+<option value="ロール溶射中">ロール溶射中</option>
                             <option value="新品予備（組替可能）">新品予備（組替可能）</option>
                             <option value="新品予備（組込完了）">新品予備（組込完了）</option>
                             <option value="新品予備保管">新品予備保管</option>
@@ -290,7 +296,7 @@
                     <div class="dispatch-date-field">
                         <label for="role-dispatch-date" class="dispatch-date-label">搬出日</label>
                         <input type="date" id="role-dispatch-date" onchange="updateInboundPlanPreview()" oninput="updateInboundPlanPreview()">
-                        <div class="dispatch-date-help">搬出日を基準に搬入予定日（+25日）を自動計算します</div>
+                        <div id="spray-help64" hidden>溶射完了後、組替可能な状態を確認してから「新品予備（組替可能）」に変更してください。</div><div class="dispatch-date-help">搬出日を基準に搬入予定日（+25日）を自動計算します</div>
                         <div class="inbound-plan-preview">
                             搬入予定日：<span id="role-inbound-plan-preview">-</span>
                         </div>
@@ -410,11 +416,11 @@
     </div>
 
     <script src="js/online-safety.js?v=20260805-online-safety"></script>
-    <script src="js/sync.js?v=62"></script>
-<script src="js/csv.js?v=20260805-online-safety"></script>
-<script src="js/v61.js?v=63"></script>
+    <script src="js/sync.js?v=64"></script>
+<script src="js/csv.js?v=64"></script>
+<script src="js/v61.js?v=64"></script>
 <script src="js/fit62.js?v=62"></script>
-<script src="js/app.js?v=20261224-cards61"></script>
+<script src="js/app.js?v=64"></script>
 
 
 </body>

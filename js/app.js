@@ -368,6 +368,7 @@ const ALLOWED_STATUSES = [
     '中古予備（バラシ前）',
     '改削行き（搬出可能）',
     '改削中',
+    'ロール溶射中',
     '新品予備（組替可能）',
     '新品予備（組込完了）',
     '新品予備保管',
@@ -380,6 +381,7 @@ const REWORK_READY_STATUS = '改削行き（搬出可能）';
 const LEGACY_SCRAP_WAITING_STATUS = '廃却待ち';
 const SCRAP_WAITING_STATUS = '廃却待ち（ラック保管）';
 const DISCARDED_STATUS = '廃棄';
+const SPRAYING_STATUS = 'ロール溶射中';
 const REWORKING_STATUS = '改削中';
 const USED_STANDBY_STATUS = '中古予備（バラシ前）';
 const NEW_READY_STATUS = '新品予備（組替可能）';
@@ -2256,7 +2258,7 @@ function getStandSupplySummaries(allRoles, dangerItems) {
             summary.newSpareCount += 1;
         } else if (isUsedSpareStatus(status)) {
             summary.usedSpareCount += 1;
-        } else if (status === REWORKING_STATUS) {
+        } else if (status === REWORKING_STATUS || status === SPRAYING_STATUS) {
             summary.reworkingCount += 1;
         } else if (isReworkWaitingStatus(status)) {
             summary.reworkWaitingCount += 1;
@@ -2329,7 +2331,7 @@ function getStandSupplyRisk(summary) {
     if (usableSpareCount === 0 && pendingSpareCount > 0) {
         return {
             risk: STAND_RISK_LEVELS.warning,
-            reason: '改削待ち・改削中あり、適合確認済み予備なし'
+            reason: '改削待ち・改削中・溶射中あり、適合確認済み予備なし'
         };
     }
 
@@ -2592,7 +2594,7 @@ function addMonthsToDateString(dateValue, months) {
 }
 
 function isDispatchDateAllowedStatus(status) {
-    return status === REWORK_READY_STATUS || status === REWORKING_STATUS;
+    return status === REWORK_READY_STATUS || status === REWORKING_STATUS || status === SPRAYING_STATUS;
 }
 
 function getTodayDateString() {
@@ -3099,6 +3101,7 @@ function getStatusClass(status) {
         '中古予備（バラシ前）': 'status-used-standby',
         '改削行き（搬出可能）': 'status-rework-ready',
         '改削中': 'status-reworking',
+        'ロール溶射中': 'status-spraying',
         '新品予備（組替可能）': 'status-new-ready',
         '新品予備（組込完了）': 'status-new-done',
         '新品予備保管': 'status-new-storage',
@@ -3205,6 +3208,10 @@ function updateDispatchDateFieldState(status) {
     field.classList.toggle('is-hidden', !isAllowed);
     field.setAttribute('aria-hidden', isAllowed ? 'false' : 'true');
     dispatchInput.disabled = !isAllowed;
+    const spraying = status === SPRAYING_STATUS;
+    field.querySelectorAll('.dispatch-date-help,.inbound-plan-preview').forEach(el => el.style.display = spraying ? 'none' : '');
+    const help64 = document.getElementById('spray-help64');
+    if (help64) help64.hidden = !spraying;
 
     if (!isAllowed) {
         dispatchInput.value = '';
@@ -3227,7 +3234,7 @@ function updateInboundPlanPreview() {
 
 function isArrivalDateAllowedStatus(status) {
     const normalizedStatus = normalizeRoleStatusValue(status);
-    return normalizedStatus === REWORKING_STATUS || normalizedStatus === NEW_READY_STATUS;
+    return normalizedStatus === REWORKING_STATUS || normalizedStatus === SPRAYING_STATUS || normalizedStatus === NEW_READY_STATUS;
 }
 
 function updateArrivalDateFieldState(status) {
@@ -3263,7 +3270,7 @@ function updateUseStartDateFieldState(status) {
 }
 
 function isUseEndDateAllowedStatus(status) {
-    return [USED_STANDBY_STATUS, REWORK_READY_STATUS, REWORKING_STATUS,
+    return [USED_STANDBY_STATUS, REWORK_READY_STATUS, REWORKING_STATUS, SPRAYING_STATUS,
         NEW_READY_STATUS, NEW_INSTALLED_STATUS, NEW_STORAGE_STATUS]
         .includes(normalizeRoleStatusValue(status));
 }
@@ -3383,6 +3390,9 @@ function getRoleInfoHtml(role, formattedDate) {
         rows.push(['使用終了日', currentEnd ? formatDateForDisplay(currentEnd) : '未登録']);
     } else if (status === REWORK_READY_STATUS) {
         rows.push(['搬出予定日', currentDispatch ? formatDateForDisplay(currentDispatch) : '未登録']);
+    } else if (status === SPRAYING_STATUS) {
+        if (currentDispatch) rows.push(['搬出日', formatDateForDisplay(currentDispatch)]);
+        if (arrivalDate && currentDispatch && arrivalDate >= currentDispatch) rows.push(['搬入日（実績/確定）', formatDateForDisplay(arrivalDate)]);
     } else if (status === REWORKING_STATUS) {
         rows.push(['搬出日', currentDispatch ? formatDateForDisplay(currentDispatch) : '要確認']);
         if (currentDispatch && arrivalDate && arrivalDate >= currentDispatch) {
@@ -3580,6 +3590,7 @@ function getStatusSummaryCategory(role) {
         return 'online';
     }
 
+    if (status === SPRAYING_STATUS) return 'spraying';
     if (status === '改削中') {
         return 'reworking';
     }
@@ -3626,6 +3637,7 @@ function updateCountSummary(allRoles = roles) {
     total: allRoles.length,
     online: 0,
     reworking: 0,
+    spraying: 0,
     used: 0,
     remove: 0,
     newReady: 0,
@@ -3820,6 +3832,7 @@ function getThreeSetForecastCandidate(standRoles, useEndDate, today = getTodayDa
         }
     }
 
+    // A spraying roll still needs completion and assembly confirmation.
     const reworkCandidates = standRoles
         .filter(role => role.status === REWORKING_STATUS || role.status === REWORK_READY_STATUS)
         .map(role => ({
@@ -3883,6 +3896,13 @@ function getThreeSetForecastCandidate(standRoles, useEndDate, today = getTodayDa
             reason: `改削戻りが次回終了予定を超過（${formatDateForDisplay(reworkCandidate.readyDate)}戻り見込み）`,
             action: '購入確認または4セット目確認'
         };
+    }
+
+    const sprayRole = standRoles.find(role => role.status === SPRAYING_STATUS);
+    if (sprayRole) {
+        return {role:sprayRole, readyDate:'', judgment:'要確認', className:'is-check',
+            reason:'ロール溶射中・組替不可',
+            action:getThreeSetForecastRoleLabel(sprayRole)+'の溶射完了・受入予定を確認'};
     }
 
     const storageRole = standRoles
@@ -7693,7 +7713,7 @@ function updateRole() {
     const roleCoatingStatus = normalizeCoatingStatusValue(document.getElementById('role-coating-status').value, roleStatus, roleName);
     const roleCurrentDiameter = normalizeCurrentDiameter(document.getElementById('role-current-diameter').value);
     const diameterChangeReason = getDiameterChangeReason();
-    const roleDispatchDate = isDispatchDateAllowedStatus(roleStatus)
+    let roleDispatchDate = isDispatchDateAllowedStatus(roleStatus)
         ? normalizeDateInputValue(document.getElementById('role-dispatch-date').value)
         : '';
     const roleOrderExpectedDeliveryDate = roleStatus === ORDERED_WAITING_STATUS
@@ -7729,6 +7749,9 @@ function updateRole() {
     const beforeMemo = role.memo || '';
     const beforeCurrentDiameter = normalizeCurrentDiameter(role.currentDiameter);
     const beforeDispatchDate = getRoleDispatchDate(role);
+    if (roleStatus === NEW_READY_STATUS && (beforeStatus === SPRAYING_STATUS || beforeStatus === NEW_READY_STATUS)) {
+        roleDispatchDate = beforeDispatchDate;
+    }
     const beforeArrivalDate = getRoleArrivalDate(role);
     const beforeOrderExpectedDeliveryDate = getRoleOrderExpectedDeliveryDate(role);
     const beforeAssemblyInstructionDue = getRoleAssemblyInstructionDue(role);

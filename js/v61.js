@@ -30,7 +30,7 @@ window.Roll61 = (() => {
   let lastDate=getTodayDateString();
   setInterval(()=>{if(lastDate!==getTodayDateString()){lastDate=getTodayDateString();resetChecks()}},60000);
   main.insertAdjacentHTML('afterbegin', `<div class="ui61" id="bar61">
-   <strong>${icon('mark')}ロール管理 <small>v63</small></strong>
+   <strong>${icon('mark')}ロール管理 <small>v64</small></strong>
    <nav>${btn('list',icon('list')+'<span class="desk">ロールステータス</span><span class="phone">一覧</span>')}${btn('board',icon('board')+'組替指示')}${btn('issues',icon('alert')+'要対応<b id="count61"></b>')}${btn('more',icon('more')+'その他')}</nav>
    <div id="who61"></div>${btn('sync','<span id="saved61"></span>'+icon('cloud')+'<span id="sync61" aria-live="polite">同期未確認</span>','state61')}
    </div><div id="notice61" class="ui61" hidden></div>`);
@@ -115,6 +115,7 @@ window.Roll61 = (() => {
  }
  function meta(r){
   const type=r.status;
+  if(type===SPRAYING_STATUS)return [type,'spray',4.5];
   const names={[NEW_READY_STATUS]:'組替可能',[NEW_INSTALLED_STATUS]:'新品予備・組込完了',[USED_STANDBY_STATUS]:'中古予備',[REWORK_READY_STATUS]:'改削行き'};
   const rank=[ONLINE_STATUS,NEW_INSTALLED_STATUS,USED_STANDBY_STATUS,NEW_READY_STATUS,REWORKING_STATUS,REWORK_READY_STATUS].indexOf(type);
   return [names[type]||type,['on','installed','used','work','work','work'][rank]||'other',rank<0?9:rank];
@@ -131,7 +132,8 @@ window.Roll61 = (() => {
   const coating=getCoatingStatusDisplay(r), progress=getWorkProgressState(r);
   const [soon,late]=deadlines(r), ok=ready(r);
   let fit='';
-  if(+k===17&&canCheck(r))fit='図面待ち・保留';
+  if(r.status===SPRAYING_STATUS)fit='組替不可';
+  else if(+k===17&&canCheck(r))fit='図面待ち・保留';
   else if(ok)fit='✓ 適合確認済み '+activeSize;
   else if(r.status===NEW_READY_STATUS)fit='未組込';
   else if(r.status===NEW_INSTALLED_STATUS||isUsedSpareStatus(r.status))fit=isUsedSpareStatus(r.status)&&+k<12?'中古投入対象外':'適合未確認';
@@ -163,6 +165,8 @@ window.Roll61 = (() => {
    groups.get(k).push(r);
    const sent=getRoleDispatchDate(r),back=getRoleArrivalDate(r),s=r.status;
    const task=(...a)=>add(r,k,...a);
+   if(s===SPRAYING_STATUS&&sent&&back&&back>=sent&&back<today)
+    task(1,'搬入日経過・ロール溶射中のまま','溶射完了と受入状況を確認し、現物に合わせて状態を更新',back,'搬入日（実績/確定）');
    if(s===REWORKING_STATUS){
     if(sent&&(!back||back<sent)){
      const d=getTemporaryInboundPlanDate(sent);
@@ -279,6 +283,7 @@ window.Roll61 = (() => {
   d.dataset.id=String(r.id);
   const can=canCheck(r)&&+k!==17;
   d.innerHTML='<h2>'+esc(r.name)+'　'+esc(r.status)+'</h2><div class="info61">'+getRoleInfoHtml(r,formatUpdatedAt(r.updatedAt))+'</div>'+
+    (r.status===SPRAYING_STATUS?'<p>溶射中は予備に数えません。完了と受入を確認後、編集から新品予備（組替可能）に変更してください。</p>':'')+
     (+k===17?'<p>図面・東側WS基準の照合待ち。即投入判定は保留です。</p>':'')+
     (can?'<hr><h3>投入条件の現場確認</h3><p>この画面の確認用です。台帳には保存しません。担当・サイズ・個体情報の変更や再読込で解除します。</p>'+
       (ready(r)?btn('undo','確認を解除'):!activeSize||!getSelectedOperator()?'<p>上部で担当者とサイズを選択してください。</p>'+btn('selectFit','担当者・サイズへ'):

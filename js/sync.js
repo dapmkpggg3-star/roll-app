@@ -706,7 +706,26 @@ function normalizeUseStartDateForSync(value) {
     return text;
 }
 
+// The existing Sheets dropdown only accepts 改削中. Keep a transport-only
+// phase in the JSON history column, never in operator notes or usable stock.
+function toSheet64(role) {
+    if (role.status !== SPRAYING_STATUS) return role;
+    return {...role, status: REWORKING_STATUS, history: [...role.history, {
+        type:'rollPhase64', label:'加工工程', roleName:role.name,
+        before:REWORKING_STATUS, after:SPRAYING_STATUS, at:role.updatedAt
+    }]};
+}
+function fromSheet64(role) {
+    if (!Array.isArray(role?.history)) return role;
+    const tag = role.history.slice().reverse().find(e=>e?.type==='rollPhase64');
+    if (!tag) return role;
+    const history = role.history.filter(e=>e?.type!=='rollPhase64');
+    const laterChange = history.some(e=>e?.type==='status' && Date.parse(e.at)>Date.parse(tag.at));
+    const spraying = role.status===REWORKING_STATUS && tag.after===SPRAYING_STATUS && !laterChange;
+    return {...role, history, status:spraying?SPRAYING_STATUS:role.status};
+}
 function normalizeRole(role) {
+    role = fromSheet64(role);
     const progress = role && role.workProgress && typeof role.workProgress === 'object'
         ? { ...role.workProgress }
         : {};
@@ -1052,7 +1071,7 @@ async function saveData(roleList = roles) {
 
         const payload = JSON.stringify({
             action: 'save',
-            roles: rolesToSend
+            roles: rolesToSend.map(toSheet64)
         });
 
         const controller = new AbortController();

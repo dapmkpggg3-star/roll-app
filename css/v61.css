@@ -219,3 +219,7 @@ body:has(.ready61) #pageScrollToggleBtn{display:none!important}
  #tasks63 .lanes63 button{font-size:14px;padding:6px 9px}
  #tasks63 p{margin:10px;font-size:13px}
 }
+
+.roll61.spray{--accent:#5938a1;--pale:#f1ebff}
+.status-spraying,#role-status.status-spraying{color:#50378c!important;background:#f1ebff!important}
+#spray-help64{font-size:13px;color:#50378c;padding:6px 0}
