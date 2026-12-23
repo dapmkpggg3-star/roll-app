@@ -30,7 +30,7 @@ window.Roll61 = (() => {
   let lastDate=getTodayDateString();
   setInterval(()=>{if(lastDate!==getTodayDateString()){lastDate=getTodayDateString();resetChecks()}},60000);
   main.insertAdjacentHTML('afterbegin', `<div class="ui61" id="bar61">
-   <strong>${icon('mark')}ロール管理 <small>v61</small></strong>
+   <strong>${icon('mark')}ロール管理 <small>v62</small></strong>
    <nav>${btn('list',icon('list')+'<span class="desk">ロールステータス</span><span class="phone">一覧</span>')}${btn('board',icon('board')+'組替指示')}${btn('issues',icon('alert')+'要対応<b id="count61"></b>')}${btn('more',icon('more')+'その他')}</nav>
    <div id="who61"></div>${btn('sync','<span id="saved61"></span>'+icon('cloud')+'<span id="sync61" aria-live="polite">同期未確認</span>','state61')}
    </div><div id="notice61" class="ui61" hidden></div>`);
@@ -85,6 +85,7 @@ window.Roll61 = (() => {
  function ready(r){
   const prior=checks.get(String(r.id));
   if(prior&&prior!==fingerprint(stand(r)))checks.delete(String(r.id));
+  if(+stand(r)===17)return false;
   return !!prior && !!activeSize && canCheck(r) && prior===fingerprint(stand(r));
  }
  function status(label,kind=''){
@@ -104,7 +105,7 @@ window.Roll61 = (() => {
    if(syncLabel!=='保存失敗')status(m.includes('保留')?'読込保留':networkError?'通信失敗':'要確認','error');
    $('notice61').hidden=false;$('notice61').textContent=m;
    $('notice61').append(document.createTextNode(' '));
-   $('notice61').insertAdjacentHTML('beforeend',btn('sync','同期状況を確認'));
+   $('notice61').insertAdjacentHTML('beforeend',btn('sync',pending62.length?'差分を確認':'同期状況を確認'));
   }else if(m.includes('同期しました') || m.includes('読み込みました')){
    $('notice61').hidden=true;
    if(m.includes('同期しました')) status('同期完了 '+new Date().toTimeString().slice(0,5),'done');
@@ -129,7 +130,8 @@ window.Roll61 = (() => {
   const coating=getCoatingStatusDisplay(r), progress=getWorkProgressState(r);
   const [soon,late]=deadlines(r), ok=ready(r);
   let fit='';
-  if(ok)fit='✓ 適合確認済み '+activeSize;
+  if(+k===17&&canCheck(r))fit='図面待ち・保留';
+  else if(ok)fit='✓ 適合確認済み '+activeSize;
   else if(r.status===NEW_READY_STATUS)fit='未組込';
   else if(r.status===NEW_INSTALLED_STATUS||isUsedSpareStatus(r.status))fit=isUsedSpareStatus(r.status)&&+k<12?'中古投入対象外':'適合未確認';
   const number=String(r.name).replace(/^#?/,'#');
@@ -179,6 +181,7 @@ window.Roll61 = (() => {
    const collapsed=folded.has(k);
    return `<section data-k="${esc(k)}" class="group61 ${collapsed?'folded':''}">
     <div class="stand61">${btn('fold','#'+esc(k)+'st')}<span class="${count?'good':online===1&&all.some(canCheck)?'hold':'alarm'}">${esc(state)}</span>
+    ${btn('annualFit','予備照合')}
     ${urgent.has(k)?'<em>要対応</em>':''}
     ${btn('standBoard','組替指示へ →','desk')}${btn('fold',icon('down'),'phone')}</div>
     <div class="grid61">${rows.map(card).join('')}</div></section>`
@@ -191,8 +194,9 @@ window.Roll61 = (() => {
   const d=$('detail61'),k=stand(r);
   openCheck=fingerprint(k);
   d.dataset.id=String(r.id);
-  const can=canCheck(r);
+  const can=canCheck(r)&&+k!==17;
   d.innerHTML='<h2>'+esc(r.name)+'　'+esc(r.status)+'</h2><div class="info61">'+getRoleInfoHtml(r,formatUpdatedAt(r.updatedAt))+'</div>'+
+    (+k===17?'<p>図面・東側WS基準の照合待ち。即投入判定は保留です。</p>':'')+
     (can?'<hr><h3>投入条件の現場確認</h3><p>この画面の確認用です。台帳には保存しません。担当・サイズ・個体情報の変更や再読込で解除します。</p>'+
       (ready(r)?btn('undo','確認を解除'):!activeSize||!getSelectedOperator()?'<p>上部で担当者とサイズを選択してください。</p>'+btn('selectFit','担当者・サイズへ'):
        '<strong>'+esc(getSelectedOperator().name)+'　'+activeSize+'</strong>'+['チョック組込・現物状態を確認','対象サイズ・残カリバ・必要直数を確認','東西列・連動位置・パスラインを確認'].map(t=>'<label><input type="checkbox"> '+t+'</label>').join('')+btn('verify','全条件を確認済みにする','primary')):'')+
@@ -210,6 +214,17 @@ window.Roll61 = (() => {
   else if(page==='')resetList();
   else renderRoles();
   nav();window.scrollTo(0,0);
+ }
+ function pendingView(){
+  const labels={name:'個体番号',status:'ステータス',memo:'メモ',currentDiameter:'現在径',updatedAt:'更新日時',history:'履歴',workProgress:'作業進捗',coatingStatus:'溶射',useStartDate:'使用開始日',useEndDate:'使用終了日',orderExpectedDeliveryDate:'納入予定日',assemblyInstructionDue:'組替指示期限',isActiveThreeSet:'運用3セット',nextAssemblyPlanned:'次回組込',requestSent:'作業依頼',dispatchDate:'搬出日'};
+  const show=(k,v)=>esc(v==null||v===''?'—':k==='updatedAt'&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):typeof v==='object'?JSON.stringify(v):typeof v==='boolean'?v?'あり':'なし':v);
+  if(!pending62.length)return '';
+  return '<h3>読込保留 '+pending62.length+'件（取得時点）</h3>'+pending62.map(({local,remote})=>{
+   const title='<b>'+esc(local.name)+'　'+(remote?'端末が新しい':'同じIDが台帳にありません')+'</b>';
+   const a=normalizeRole(local),b=remote?normalizeRole(remote):{};
+   const rows=Object.keys(labels).filter(k=>k==='updatedAt'||k==='status'||JSON.stringify(a[k]??'')!==JSON.stringify(b[k]??''));
+   return title+'<div style="overflow:auto;max-height:38vh"><table style="width:100%;table-layout:fixed;overflow-wrap:anywhere;font-size:13px"><thead><tr><th>項目</th><th>端末</th><th>台帳</th></tr></thead><tbody>'+rows.map(k=>'<tr><th>'+labels[k]+'</th><td>'+show(k,a[k])+'</td><td>'+show(k,b[k])+'</td></tr>').join('')+'</tbody></table></div>'
+  }).join('')+'<p>現物と照合してください。閉じても同期されません。</p>';
  }
  function click(e){
   const b=e.target.closest('[data-act]');
@@ -233,10 +248,11 @@ window.Roll61 = (() => {
      showToast('#'+key+'st の組替候補はありません');
     }
     break;
+   case 'annualFit':window.FitPanel62?.open(key,activeSize);break;
    case 'sync':
     d.removeAttribute('data-id');
-    d.innerHTML='<h2>端末と台帳</h2><p>'+esc(saved?'端末保存済み　':'')+esc(syncLabel)+'</p><p>'+esc($('sync-message').textContent)+'</p><p>'+esc($('last-sync-time').textContent)+'</p>'+btn('export','CSVエクスポート')+btn('retry','スプレッドシートと同期','primary')+btn('close','閉じる');d.showModal();break;
-   case 'retry':d.close();if(!isSyncing)syncRoles();break;
+    d.innerHTML='<h2>端末と台帳</h2><p>'+esc(saved?'端末保存済み　':'')+esc(syncLabel)+'</p><p>'+esc($('sync-message').textContent)+'</p><p>'+esc($('last-sync-time').textContent)+'</p>'+pendingView()+btn('export','CSVエクスポート')+btn('retry','スプレッドシートと同期','primary')+btn('close','閉じる');d.showModal();break;
+   case 'retry':if(pending62.length&&!confirm('端末側の新しい情報を含めて台帳と同期します。差分と現物を確認しましたか？'))break;d.close();if(!isSyncing)syncRoles();break;
    case 'export':exportCsv();break;
    case 'settings':case 'new':
     if(action==='new'&&editingId!==null){showToast('編集中の内容を先に保存またはキャンセルしてください');$('role-form').scrollIntoView();return}
@@ -268,5 +284,5 @@ window.Roll61 = (() => {
    if(!$('role-'+id)){$('only61').checked=false;setSummaryFilter('all')}
    else {$('role-'+id).closest('.group61')?.classList.remove('folded');$('role-'+id).classList.add('expanded');$('role-'+id).querySelector('[data-act=expand]')?.setAttribute('aria-expanded','true')}
  }
- return {canCheck,showRow,boot,draw,ready,local,fail,message,status,nav,clear(){if(!$('bar61'))return;checks.clear();expanded.clear();folded.clear();activeSize='';saved=false;status('同期未確認');$('notice61').hidden=true;$('size61').value='';$('detail61').close()}};
+ return {canCheck,showRow,boot,draw,ready,local,fail,message,status,nav,clear(){pending62=[];window.FitPanel62?.reset();if(!$('bar61'))return;checks.clear();expanded.clear();folded.clear();activeSize='';saved=false;status('同期未確認');$('notice61').hidden=true;$('size61').value='';$('detail61').close()}};
 })();

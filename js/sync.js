@@ -3,6 +3,7 @@ const DELETED_ROLE_IDS_KEY = 'deletedRoleIds';
 const LAST_SUCCESSFUL_SYNC_COUNT_KEY = 'lastSuccessfulSyncRoleCount';
 const SYNC_COUNT_DROP_ABORT_RATIO = 0.3;
 let syncDiagnosticRemoteRoles = null;
+let pending62 = [];
 
 function getOnlineAssignmentAnomalies(roleList) {
     if (!window.RollOnlineSafety) return [];
@@ -954,8 +955,9 @@ async function fetchData() {
             const remoteTime = getRoleUpdatedAtTimestamp(remote);
             return !remote || (localTime !== null && (remoteTime === null || localTime > remoteTime));
         });
+        pending62 = pending.map(local => ({local, remote:remoteByKey.get(getRoleMergeKey(local))}));
         if (pending.length) {
-            setSyncMessage('端末のほうが新しい、または台帳にないデータが' + pending.length + '件あり、自動読込を保留しました。CSVを保存し、差分を確認してから同期してください。', true);
+            setSyncMessage('端末のほうが新しい、または台帳にないデータが' + pending.length + '件（' + pending.slice(0,5).map(r=>r.name).join('、') + '）あり、自動読込を保留しました。CSVを保存し、差分を確認してから同期してください。', true);
             return;
         }
         const previousLocalRoles = roles;
@@ -1344,6 +1346,7 @@ async function syncRoles() {
             lastSavedRemoteRoleCount = savedRemoteRoles.length;
             logSyncSaveDebugCounts(lastSavedRemoteRoleCount);
             verifySavedRoles(mergedRoles, savedRemoteRoles);
+            pending62 = [];
             if (submittedSignature !== getLocalStorageSyncSignature()) {
                 window.Roll61?.status('再同期が必要','pending');
                 setSyncMessage('送信後に変更があります。内容を確認してください。', true);
