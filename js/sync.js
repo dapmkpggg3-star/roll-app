@@ -974,6 +974,8 @@ async function fetchData() {
             const remoteTime = getRoleUpdatedAtTimestamp(remote);
             return !remote || (localTime !== null && (remoteTime === null || localTime > remoteTime));
         });
+        Roll65.seen(data.roles.map(normalizeRole));
+        Roll65.loadReceipt();
         pending62 = pending.map(local => ({local, remote:remoteByKey.get(getRoleMergeKey(local))}));
         if (pending.length) {
             setSyncMessage('端末のほうが新しい、または台帳にないデータが' + pending.length + '件（' + pending.slice(0,5).map(r=>r.name).join('、') + '）あり、自動読込を保留しました。CSVを保存し、差分を確認してから同期してください。', true);
@@ -1242,7 +1244,7 @@ function setSyncButtonBusy(isBusy) {
     button.textContent = isBusy ? '同期中...' : 'スプレッドシートと同期';
 }
 
-async function syncRoles() {
+async function syncRoles(options65={}) {
     if (isSyncing) {
         isSyncQueued = true;
         setSyncMessage('同期中です。少し待ってください。');
@@ -1308,6 +1310,7 @@ async function syncRoles() {
             return;
         }
 
+        if(options65?.undo65)Roll65.reverse(options65.undo65,localRoles,remoteRoles);
         const mergedRoles = mergeRemoteAndLocalRoles(remoteRoles, localRoles);
         const lastSuccessfulSyncCount = getLastSuccessfulSyncCount();
         const syncCountBaseline = getSyncCountBaseline([
@@ -1374,6 +1377,7 @@ async function syncRoles() {
             clearDeletedRoleIds(pendingDeletedRoleIds);
             saveLastSuccessfulSyncCount(savedRemoteRoles.length);
             saveLastSyncAt();
+            Roll65.seen(savedRemoteRoles,true);
             renderRoles();
             updateSyncDiagnosticPanel({
                 localRoles: roles,
@@ -1391,6 +1395,7 @@ async function syncRoles() {
         setSyncMessage(error.message || '同期の完了を確認できません。端末データを削除せず、同期状況を確認してください。', true);
     } finally {
         isSyncing = false;
+        Roll65.draw();
         setSyncButtonBusy(false);
 
         if (isSyncQueued) {

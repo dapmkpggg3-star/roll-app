@@ -1,0 +1,50 @@
+#main-screen #strip65{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:7px 1.7%;background:white;border-bottom:1px solid #ccdbe7;font-size:14px;font-weight:650;color:#11314d}
+#syncInfo65{margin-right:auto;color:#09664f}
+#syncInfo65.waiting{color:#945405}
+#main-screen #strip65 button{min-height:36px;font-size:14px;padding:6px 12px}
+#main-screen #strip65 #filter65{background:#fff0cb;color:#7b4400;border-color:#efb749}
+#main-screen #strip65 #filter65[aria-pressed=true]{background:#864300;color:white}
+#main-screen #strip65 #undo65{color:#0758a8}
+#main-screen #strip65 [hidden],#panel65 #same65[hidden]{display:none!important}
+#main-screen .headline button.diam65{font-size:clamp(18px,1.6vw,27px);font-weight:800;line-height:1.15;padding:6px 10px;display:flex;flex-direction:column;gap:2px;background:#edf3f8;border-color:transparent;color:#0a2542;justify-self:stretch}
+.diam65 small{font-size:12px;font-weight:700}
+#main-screen .headline button.diam65.amber{background:#ffdd8b;border-color:#edaa23;color:#603300}
+#main-screen .headline button.diam65.red{background:#ffdfdd;border-color:#e8938c;color:#991c1c}
+#main-screen .headline button.diam65.ok{background:#ddf4eb;color:#005b49}
+#main-screen .headline button.diam65:hover{border-color:#007a75}
+#panel65{box-sizing:border-box;position:fixed;margin:0 0 0 auto;inset:0;padding:30px 26px;width:min(460px,100vw);max-width:100%;height:100dvh;max-height:100dvh;border:0;border-left:1px solid #c6d4e0;background:white;color:#0c243b;box-shadow:-10px 0 50px #09253b22;font:600 16px/1.55 system-ui,sans-serif;overflow:auto}
+#panel65::backdrop{background:#0b213536}
+#panel65 *{box-sizing:border-box}
+#panel65 h2,#panel65 h3{font-size:21px;color:inherit;text-align:left;margin:6px 0 12px;padding:0}
+#panel65 h3{font-size:32px}
+#panel65 form{display:grid;gap:10px;margin:15px 0;background:white;padding:0;box-shadow:none}
+#panel65 .prev65,#msg65:not(:empty),.life65{padding:12px 14px;background:#edf4f9;border-radius:9px}
+.prev65{display:flex;justify-content:space-between;align-items:center}
+.prev65 b{font-size:22px}
+#panel65 #mm65{background:white;width:100%;padding:10px 14px;border:2px solid #078079;font:bold 30px/40px Arial,sans-serif;color:#09263e;margin:0;border-radius:9px}
+#panel65 #mm65::placeholder{font-size:19px}
+#panel65 #mm65[aria-invalid=true]{border-color:#c32929}
+#panel65 #msg65:not(:empty){background:#daf5ef;color:#005e53}
+#panel65 #msg65.err:not(:empty){background:#fff0ec;color:#b21717}
+#panel65 #msg65.warn{background:#fff2cd;color:#793b00}
+#panel65 fieldset{border:none;padding:0;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:10px}
+#panel65 label{display:flex;align-items:center;gap:5px;font-size:15px;color:inherit;margin:0}
+#panel65 input[type=radio]{width:19px;height:19px;accent-color:#007970;margin:0}
+#panel65 button{display:block;width:100%;min-height:48px;border:1px solid #102c49;border-radius:9px;margin:0;font:bold 16px/1.45 system-ui,sans-serif;color:#102c49;background:white;padding:10px;cursor:pointer;box-shadow:none}
+#panel65 #submit65{background:#0c2e50;color:white}
+#panel65 button:disabled{opacity:.45;cursor:default}
+#panel65 #close65{float:right;font-size:26px;padding:0;width:42px;min-height:42px;border:none}
+.life65{font-size:14px;line-height:1.8;font-weight:500}
+.life65 small{display:block}
+@media(max-width:720px){
+#main-screen #strip65{font-size:12px;gap:4px;padding:6px 9px}
+#main-screen #strip65 button{font-size:12px;min-height:34px;padding:5px 7px}
+#main-screen .headline button.diam65{font-size:17px;margin-left:auto;padding:6px 8px}
+#panel65{width:100%;height:auto;max-height:92dvh;inset:auto 0 0 0;border-radius:22px 22px 0 0;padding:12px 18px max(18px,env(safe-area-inset-bottom))}
+#panel65:before{display:block;content:"";width:48px;background:#bac9d4;height:5px;border-radius:5px;margin:auto}
+#panel65 h2{font-size:19px}#panel65 h3{font-size:26px}
+}
+#panel65 #mm65:focus{outline:3px solid #008d8026;outline-offset:1px}
+#panel65 #mm65[aria-invalid=true]:focus{outline-color:#d62d2926}
+#main-screen #strip65 #undo65:disabled{opacity:.6}
+@media(min-width:1160px){body:has(#panel65[open]) #stands61{margin-right:460px}body:has(#panel65[open]) #stands61 .group61>div:has(>.roll61){grid-template-columns:repeat(2,minmax(0,1fr))!important}}

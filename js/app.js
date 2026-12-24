@@ -7748,6 +7748,8 @@ function updateRole() {
     const beforeCoatingStatus = normalizeCoatingStatusValue(role.coatingStatus, role.status, role.name);
     const beforeMemo = role.memo || '';
     const beforeCurrentDiameter = normalizeCurrentDiameter(role.currentDiameter);
+    if(beforeCurrentDiameter!==roleCurrentDiameter && !Roll65.approve(role,roleCurrentDiameter,diameterChangeReason))return;
+    const before65=structuredClone(role);
     const beforeDispatchDate = getRoleDispatchDate(role);
     if (roleStatus === NEW_READY_STATUS && (beforeStatus === SPRAYING_STATUS || beforeStatus === NEW_READY_STATUS)) {
         roleDispatchDate = beforeDispatchDate;
@@ -7906,6 +7908,7 @@ function updateRole() {
     }
     clearOtherNextAssemblyPlans(role, role.updatedAt);
     const autoChangedRoles = autoMoveUsedStandbyToReworkReadyForNewInstalled(role, role.updatedAt);
+    Roll65.remember(before65,role,exchangeContext||autoChangedRoles.length||roles.some(x=>x!==role&&x.updatedAt===changedAt));
     const shouldAppendWorkHistory = beforeCurrentDiameter !== roleCurrentDiameter && diameterChangeReason === '改削';
     const workHistoryEvent = shouldAppendWorkHistory
         ? buildWorkHistoryDiameterEvent(role, beforeCurrentDiameter, roleCurrentDiameter, role.updatedAt)

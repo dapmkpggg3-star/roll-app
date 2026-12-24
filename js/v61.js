@@ -30,10 +30,10 @@ window.Roll61 = (() => {
   let lastDate=getTodayDateString();
   setInterval(()=>{if(lastDate!==getTodayDateString()){lastDate=getTodayDateString();resetChecks()}},60000);
   main.insertAdjacentHTML('afterbegin', `<div class="ui61" id="bar61">
-   <strong>${icon('mark')}ロール管理 <small>v64</small></strong>
+   <strong>${icon('mark')}ロール管理 <small>v65</small></strong>
    <nav>${btn('list',icon('list')+'<span class="desk">ロールステータス</span><span class="phone">一覧</span>')}${btn('board',icon('board')+'組替指示')}${btn('issues',icon('alert')+'要対応<b id="count61"></b>')}${btn('more',icon('more')+'その他')}</nav>
    <div id="who61"></div>${btn('sync','<span id="saved61"></span>'+icon('cloud')+'<span id="sync61" aria-live="polite">同期未確認</span>','state61')}
-   </div><div id="notice61" class="ui61" hidden></div>`);
+   </div><div class="ui61" id="strip65"><span id="syncInfo65" role="status"></span><button data-act="retry" type="button">↻ 同期</button><button id="filter65" data-act="filter65" type="button">径未確認</button><button id="undo65" type="button" data-act="undo65" hidden></button></div><div id="notice61" class="ui61" hidden></div>`);
   $('who61').append($('operator-select').parentElement);
   const content=main.querySelector('.content'), toolbar=content.querySelector('.search-bar');
   toolbar.insertAdjacentHTML('beforebegin', `<div class="ui61" id="tools61">
@@ -77,6 +77,7 @@ window.Roll61 = (() => {
   return JSON.stringify([getSelectedOperator()?.id,activeSize,getTodayDateString(),roles.filter(x=>stand(x)===k).slice().sort(compareRolesByStandRole)]);
  }
  function canCheck(r){
+  if(Roll65.needs(r))return false;
   const k=stand(r);
   return STAND_RISK_STANDS.includes(k) && (r.status===NEW_INSTALLED_STATUS || (+k>=12 && isUsedSpareStatus(r.status))) &&
     !getCoatingStatusDisplay(r)?.isWarning && Number(r.currentDiameter)>0 &&
@@ -140,7 +141,7 @@ window.Roll61 = (() => {
   const number=String(r.name).replace(/^#?/,'#');
   const details=getRoleInfoHtml(r, formatUpdatedAt(r.updatedAt));
   return `<article id="role-${esc(id)}" data-id="${esc(id)}" class="roll61 ${tone} ${opened?'expanded':''}">
-    <div class="headline"><span class="tag61">● ${esc(label)}</span><strong>${esc(number)}</strong><b>${esc(formatCurrentDiameter(r.currentDiameter))}</b>
+    <div class="headline"><span class="tag61">● ${esc(label)}</span><strong>${esc(number)}</strong>${Roll65.button(r)}
     <button type="button" data-act="expand" aria-label="${esc(number)}の詳細" aria-expanded="${opened}" class="phone">${icon('down')}</button></div>
     <div class="flags61">${fit?btn('detail',fit,ok?'good':''):''}${getRemainingDiameterHtml(r)}${getReworkJudgmentHtml(r)}
     ${coating?.isWarning?'<em>溶射搬出必要</em>':''}${progress.isIncomplete?'<em>作業依頼中</em>':''}${late?'<em>仮搬入超過</em>':''}${soon?'<em>組替期限注意</em>':''}</div>
@@ -165,6 +166,7 @@ window.Roll61 = (() => {
    groups.get(k).push(r);
    const sent=getRoleDispatchDate(r),back=getRoleArrivalDate(r),s=r.status;
    const task=(...a)=>add(r,k,...a);
+   if(Roll65.needs(r))task(Roll65.phase(r)==='red'?1:2,'改削後の径未確認','径を押して実測値を確認し、登録または同径確認','',r.status===ONLINE_STATUS?'速やかに':r.status===NEW_INSTALLED_STATUS?'使用前':'組込前','');
    if(s===SPRAYING_STATUS&&sent&&back&&back>=sent&&back<today)
     task(1,'搬入日経過・ロール溶射中のまま','溶射完了と受入状況を確認し、現物に合わせて状態を更新',back,'搬入日（実績/確定）');
    if(s===REWORKING_STATUS){
@@ -237,14 +239,14 @@ window.Roll61 = (() => {
   const rows=selected.map(x=>{
    const days=x.due?getDateDiffDays(today,x.due):null;
    const when=x.due?x.due.replaceAll('-','/')+'　'+(days===0?'本日':days<0?-days+'日超過':'あと'+days+'日'):(x.source||'期限未登録');
-   return '<div class="line63" data-k="'+esc(x.k)+'" data-id="'+esc(x.r?.id??'')+'"><span class="tag63 p'+x.p+'">'+levels63[x.p]+'</span><div><b>'+esc(x.label)+'</b><small>'+esc(x.r?.status||'スタンド全体')+'</small></div><div class="when63"><b>'+esc(when)+'</b><small>'+esc(x.due?x.source:x.source?'日付未登録':'')+'</small></div><div class="action63">'+esc(x.action)+'<small>'+esc(x.why)+'</small></div>'+btn('target63',x.r?'カードへ':'一覧へ')+'</div>'
+   return '<div class="line63" data-k="'+esc(x.k)+'" data-id="'+esc(x.r?.id??'')+'"><span class="tag63 p'+x.p+'">'+levels63[x.p]+'</span><div><b>'+esc(x.label)+'</b><small>'+esc(x.r?.status||'スタンド全体')+'</small></div><div class="when63"><b>'+esc(when)+'</b><small>'+esc(x.due?x.source:x.source?'日付未登録':'')+'</small></div><div class="action63">'+esc(x.action)+'<small>'+esc(x.why)+'</small></div>'+(x.why==='改削後の径未確認'?btn('diam65','径を確認'):btn('target63',x.r?'カードへ':'一覧へ'))+'</div>'
   }).join('');
   $('stands61').innerHTML='<section id="tasks63"><div class="top63"><h2>要対応　'+selected.length+'件</h2><span>'+today.replaceAll('-','/')+' 時点</span><select id="stand63" aria-label="対象スタンド"><option value="">全スタンド</option>'+STAND_RISK_STANDS.map(k=>'<option value="'+k+'" '+(stand63===k?'selected':'')+'>#'+k+'st</option>').join('')+'</select>'+btn('list','ロール一覧に戻る')+'</div><div class="lanes63">'+totals+'</div>'+warning+'<p>1件は1つの確認事項です。進行中の依頼は、別の確認事項がある場合だけ表示します。期限接近は本日から3日先まで。仮搬入日は搬出日から'+TEMP_INBOUND_PLAN_DAYS+'日後の目安です。</p><div class="line63 header63"><span>優先度</span><span>対象</span><span>いつまでに</span><span>対応内容と理由</span><span>確認先</span></div>'+(rows||'<p class="empty63">該当する確認事項はありません。</p>')+note+'</section>';
   $('stand63').onchange=e=>{stand63=e.target.value;renderRoles()};
  }
 
  function draw(visible){
-  if(!$('stands61'))return false;
+  if(!$('stands61'))return false;Roll65.draw();
   $('jump61').value=watchStandFilter||'';
   const tasks=issues63(),groups=new Map(),urgent=new Set(tasks.filter(t=>t.p===0).map(t=>t.k));
   const needs=new Set(tasks.map(t=>t.k));
@@ -252,6 +254,7 @@ window.Roll61 = (() => {
   $('stats61').innerHTML=levels63.slice(0,3).map((l,i)=>'<span>'+l+' <b>'+tasks.filter(t=>t.p===i).length+'</b></span>').join('');
   if(mode==='issues'&&!isWorkshopBoardOpen){showIssues63(tasks);nav();return true}
   for(const r of visible){
+   if(Roll65.filter&&!Roll65.needs(r))continue;
    const k=stand(r);
    if($('only61').checked&&!needs.has(k))continue;
    if(!groups.has(k))groups.set(k,[]);
@@ -291,7 +294,7 @@ window.Roll61 = (() => {
        '<hr>'+btn('close','閉じる')+btn('delete','この個体を削除','del61');
   d.showModal();
  }
- function resetList(){
+ function resetList(){Roll65.filter=false;
   $('only61').checked=false;
   resetStatusFilter();memoOnlyFilter=false;$('memo-only-filter').checked=false;clearSearch();
  }
@@ -317,18 +320,21 @@ window.Roll61 = (() => {
  function click(e){
   const b=e.target.closest('[data-act]');
   if(!b){
-   if(window.innerWidth<=720 && e.target.closest('.headline') && !e.target.closest('button'))e.target.closest('.headline').querySelector('button').click();
+   if(window.innerWidth<=720 && e.target.closest('.headline') && !e.target.closest('button'))e.target.closest('.headline').querySelector('[data-act=expand]').click();
    return;
   }
   const action=b.dataset.act,d=$('detail61'),section=b.closest('[data-k]'),key=section?.dataset.k;
   const id=b.closest('[data-id]')?.dataset.id,r=roles.find(x=>String(x.id)===id);
   switch(action){
    case 'reset':resetList();break;
+   case 'diam65':Roll65.open(r);break;
+   case 'undo65':Roll65.revert();break;
+   case 'filter65':{const active=!Roll65.filter;folded.clear();home();watchStandFilter='';setSummaryFilter('all');Roll65.filter=active;renderRoles();nav();break}
    case 'list':home();break;
    case 'more':home(mode==='more'?'':'more');break;
    case 'issues':lane63='all';stand63='';home('issues');break;
    case 'lane':lane63=b.dataset.lane;renderRoles();break;
-   case 'target63':{
+   case 'target63':{Roll65.filter=false;
     mode='';$('only61').checked=false;folded.delete(key);
     if(r)expanded.add(id);
     setSummaryFilter('all');watchStandFilter=key;renderRoles();nav();
@@ -381,5 +387,5 @@ window.Roll61 = (() => {
    if(!$('role-'+id)){$('only61').checked=false;setSummaryFilter('all')}
    else {$('role-'+id).closest('.group61')?.classList.remove('folded');$('role-'+id).classList.add('expanded');$('role-'+id).querySelector('[data-act=expand]')?.setAttribute('aria-expanded','true')}
  }
- return {canCheck,showRow,boot,draw,ready,local,fail,message,status,nav,clear(){mode='';lane63='all';stand63='';pending62=[];window.FitPanel62?.reset();if(!$('bar61'))return;checks.clear();expanded.clear();folded.clear();activeSize='';saved=false;status('同期未確認');$('notice61').hidden=true;$('size61').value='';$('detail61').close()}};
+ return {canCheck,showRow,boot,draw,ready,local,fail,message,status,nav,clear(){Roll65.filter=false;mode='';lane63='all';stand63='';pending62=[];window.FitPanel62?.reset();if(!$('bar61'))return;checks.clear();expanded.clear();folded.clear();activeSize='';saved=false;status('同期未確認');$('notice61').hidden=true;$('size61').value='';$('detail61').close()}};
 })();

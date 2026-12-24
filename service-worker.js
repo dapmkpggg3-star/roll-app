@@ -1,10 +1,12 @@
-const CACHE_NAME = 'roll-app-v64-spraying';
+const CACHE_NAME = 'roll-app-v65-diameter';
 const CACHE_PREFIX = 'roll-app-';
 const urlsToCache = [
   '/roll-app/',
   '/roll-app/index.html',
   '/roll-app/manifest.json',
-  '/roll-app/404.html'
+  '/roll-app/404.html',
+  '/roll-app/js/v65.js?v=65',
+  '/roll-app/css/v65.css?v=65'
 ];
 
 // Service Worker インストール
