@@ -1,82 +1,42 @@
-const CACHE_NAME = 'roll-app-v65-diameter';
-const CACHE_PREFIX = 'roll-app-';
-const urlsToCache = [
-  '/roll-app/',
-  '/roll-app/index.html',
-  '/roll-app/manifest.json',
-  '/roll-app/404.html',
-  '/roll-app/js/v65.js?v=65',
-  '/roll-app/css/v65.css?v=65'
-];
-
-// Service Worker インストール
-function deleteOldCaches() {
-  return caches.keys().then(cacheNames => Promise.all(
-    cacheNames
-      .filter(cacheName => cacheName.startsWith(CACHE_PREFIX) && cacheName !== CACHE_NAME)
-      .map(cacheName => {
-        console.log('Deleting old cache:', cacheName);
-        return caches.delete(cacheName);
-      })
-  ));
-}
-
-self.addEventListener('install', event => {
-  event.waitUntil(
-    deleteOldCaches()
-      .then(() => caches.open(CACHE_NAME))
-      .then(cache => {
-        console.log('Cache opened');
-        return cache.addAll(urlsToCache).catch(err => {
-          console.log('Cache addAll error:', err);
-          // Some resources may fail to cache, continue anyway
-        });
-      })
-  );
-  self.skipWaiting();
+const root=new URL('./',self.location.href).pathname;
+const name='roll-app-v66-recovery';
+const assets=[
+  "index.html",
+  "css/styles.css?v=20261025-summary-counts",
+  "css/v61.css?v=66",
+  "css/v65.css?v=66",
+  "js/recovery66.js?v=66",
+  "js/online-safety.js?v=20260805-online-safety",
+  "js/sync-r66.js?v=66",
+  "js/csv.js?v=66",
+  "js/v65-r66.js?v=66",
+  "js/v61-r66.js?v=66",
+  "js/fit62.js?v=62",
+  "js/app-r66.js?v=66"
+].map(f=>root+f);
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ const cache=await caches.open(name);
+ await Promise.all(assets.map(async key=>{
+  const res=await fetch(key,{cache:'reload'});
+  if(!res.ok||(key===root+'index.html'&&!(await res.clone().text()).includes('js/recovery66.js?v=66')))throw Error('v66 unavailable');
+  await cache.put(key,res)
+ }));
+ await self.skipWaiting()
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ await self.clients.claim();
+ for(const k of await caches.keys())if(k.startsWith('roll-app-')&&k!==name)await caches.delete(k);
+ for(const c of await self.clients.matchAll())c.postMessage({type:'SW_UPDATED'})
+})()));
+self.addEventListener('fetch',e=>{
+ const u=new URL(e.request.url);
+ if(e.request.method!=='GET'||u.origin!==self.location.origin)return;
+ const index=u.pathname===root||u.pathname===root+'index.html';
+ const key=index?root+'index.html':u.pathname+u.search;
+ if(!assets.includes(key))return;
+ e.respondWith((async()=>{
+  try{const r=await fetch(e.request);if(r.ok)return r}catch{}
+  return (await (await caches.open(name)).match(key))||Response.error()
+ })())
 });
-
-// Service Worker アクティベーション
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    deleteOldCaches()
-  );
-  self.clients.claim();
-  // 自動更新: すべてのクライアントに更新を通知
-  self.clients.matchAll().then(clients => {
-    clients.forEach(client => {
-      client.postMessage({ type: 'SW_UPDATED' });
-    });
-  });
-});
-
-// ネットワークリクエストのハンドリング - 常にネットワーク優先
-self.addEventListener('fetch', event => {
-  if (event.request.method === 'GET') {
-    event.respondWith(
-      fetch(event.request)
-        .then(response => {
-          // 成功したらキャッシュに保存（オプション）
-          if (response.status === 200) {
-            const responseClone = response.clone();
-            caches.open(CACHE_NAME).then(cache => {
-              cache.put(event.request, responseClone);
-            });
-          }
-          return response;
-        })
-        .catch(() => {
-          // ネットワークエラー時はキャッシュから返す
-          return caches.match(event.request)
-            .then(response => response || caches.match('/roll-app/404.html'));
-        })
-    );
-  }
-});
-
-// メッセージハンドリング
-self.addEventListener('message', event => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
-});
+self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')self.skipWaiting()});

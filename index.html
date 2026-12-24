@@ -10,11 +10,18 @@
     <meta name="apple-mobile-web-app-title" content="ロール管理">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" sizes="192x192" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%23667eea' width='192' height='192'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-size='96' fill='white' font-family='Arial'>📋</text></svg>">
-    <title>ロール管理アプリ v65</title>
+    <title>ロール管理アプリ v66</title>
     <link rel="stylesheet" href="css/styles.css?v=20261025-summary-counts">
-<link rel="stylesheet" href="css/v61.css?v=65">
-<link rel="stylesheet" href="css/v65.css?v=65">
-</head>
+<link rel="stylesheet" href="css/v61.css?v=66">
+<link rel="stylesheet" href="css/v65.css?v=66">
+<style>
+#archive66{box-sizing:border-box;width:min(94vw,540px);max-height:88vh;overflow:auto;border:none;border-radius:16px;color:#163247;padding:20px;font:15px/1.55 system-ui;background:white;overflow-wrap:anywhere}
+#archive66::backdrop{background:#10283e99}#archive66 h2{font-size:20px}#archive66 button,#held66{border:0;border-radius:8px;padding:12px;margin:6px 0;width:100%;font:600 15px system-ui;cursor:pointer;color:white;background:#12395e}
+#archive66 input{max-width:100%}#archive66 input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+#archive66 #cancel66,#archive66 #latest66{background:#eaf1f7;color:#173149}#archive66 #apply66{background:#006e62}#archive66 button:disabled{opacity:.4}
+#archive66 #note66{color:#90410b;font-weight:650}#changes66{max-height:28vh;overflow:auto}#changes66 p{padding:7px;border-top:1px solid #dde5ec;margin:0}
+#main-screen #held66{display:block;background:#ffdf9a;color:#653208;margin:0 auto;max-width:100%}
+</style></head>
 <body>
     <div id="app-update-notice" class="app-update-notice" hidden>
         <span>新しいバージョンがあります</span>
@@ -416,13 +423,15 @@
         <button type="button" id="pageScrollToggleBtn" class="page-scroll-btn" onclick="scrollPageByCurrentPosition()" aria-label="ページ下部へ移動">↓ 下へ</button>
     </div>
 
-    <script src="js/online-safety.js?v=20260805-online-safety"></script>
-    <script src="js/sync.js?v=65"></script>
-<script src="js/csv.js?v=65"></script>
-<script src="js/v65.js?v=65"></script>
-<script src="js/v61.js?v=65"></script>
+    <dialog id="archive66"></dialog>
+<script src="js/recovery66.js?v=66"></script>
+<script src="js/online-safety.js?v=20260805-online-safety"></script>
+    <script src="js/sync-r66.js?v=66"></script>
+<script src="js/csv.js?v=66"></script>
+<script src="js/v65-r66.js?v=66"></script>
+<script src="js/v61-r66.js?v=66"></script>
 <script src="js/fit62.js?v=62"></script>
-<script src="js/app.js?v=65"></script>
+<script src="js/app-r66.js?v=66"></script>
 
 
 </body>
