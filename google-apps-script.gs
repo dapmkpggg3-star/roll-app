@@ -157,6 +157,7 @@ const STATUS_OPTIONS = [
   '中古予備（バラシ前）',
   '改削行き（搬出可能）',
   '改削中',
+  'ロール溶射中',
   '新品予備（組替可能）',
   '新品予備（組込完了）',
   '新品予備保管',
@@ -182,6 +183,7 @@ const ROLL_MANAGEMENT_VIEW_STATUS_ORDER = [
   '中古予備（バラシ前）',
   '改削行き（搬出可能）',
   '改削中',
+  'ロール溶射中',
   '新品予備保管',
   '発注済み（納入待ち）',
   '廃却待ち（ラック保管）',
@@ -194,6 +196,7 @@ const ROLL_MANAGEMENT_VIEW_STATUS_COLORS = {
   '中古予備（バラシ前）': '#eeeeee',
   '改削行き（搬出可能）': '#fff2cc',
   '改削中': '#fce4d6',
+  'ロール溶射中': '#f1ebff',
   '新品予備保管': '#e4dfec',
   '発注済み（納入待ち）': '#d9ead3',
   '廃却待ち（ラック保管）': '#f4cccc',
@@ -1021,7 +1024,7 @@ function fetchRoles() {
   }).filter(row => row.name && String(row.name).trim() !== '');
   
   Logger.log('fetchRoles: returning ' + result.length + ' roles');
-  return result;
+  return result.map(decodeRollPhase64_);
 }
 
 function fetchStandMaster() {
@@ -4763,7 +4766,23 @@ function getRollHistoryActualChangedRoleNames(beforeRoles, afterRoles) {
   });
 }
 
+// v64 sends the phase in history for compatibility with the old dropdown.
+// Promote only an explicit phase. Never infer coating from dates or memos.
+function decodeRollPhase64_(role) {
+  if (!role || !Array.isArray(role.history)) return role;
+  const entries = role.history.filter(function(e) { return e && e.type === 'rollPhase64'; });
+  if (!entries.length) return role;
+  const phase = entries[entries.length - 1];
+  const history = role.history.filter(function(e) { return e && e.type !== 'rollPhase64'; });
+  const changed = history.some(function(e) {
+    return e.type === 'status' && Date.parse(e.at) > Date.parse(phase.at);
+  });
+  const active = role.status === '改削中' && phase.after === 'ロール溶射中' && !changed;
+  return Object.assign({}, role, {history: history, status: active ? phase.after : role.status});
+}
+
 function writeRoles(roles) {
+  roles = roles.map(decodeRollPhase64_);
   const sheet = getSheet();
   const previousRoles = fetchRoles();
   const changedActualRoleNames = getRollHistoryActualChangedRoleNames(previousRoles, roles);
@@ -5382,6 +5401,12 @@ function applySheetFormatting(sheet, dataRowCount) {
       .setRanges([statusRange])
       .build(),
     SpreadsheetApp.newConditionalFormatRule()
+      .whenTextEqualTo('ロール溶射中')
+      .setBackground('#f1ebff')
+      .setFontColor('#50378c')
+      .setRanges([statusRange])
+      .build(),
+    SpreadsheetApp.newConditionalFormatRule()
       .whenTextEqualTo('改削中')
       .setBackground('#f4cccc')
       .setFontColor('#990000')
@@ -5394,7 +5419,7 @@ function applySheetFormatting(sheet, dataRowCount) {
       .setRanges([statusRange])
       .build(),
     SpreadsheetApp.newConditionalFormatRule()
-      .whenFormulaSatisfied('=AND(' + firstStatusCell + '<>"",' + firstStatusCell + '<>"オンライン",' + firstStatusCell + '<>"改削中",ISERROR(SEARCH("中古予備",' + firstStatusCell + ')))')
+      .whenFormulaSatisfied('=AND(' + firstStatusCell + '<>"",' + firstStatusCell + '<>"オンライン",' + firstStatusCell + '<>"改削中",' + firstStatusCell + '<>"ロール溶射中",ISERROR(SEARCH("中古予備",' + firstStatusCell + ')))')
       .setBackground('#fff2cc')
       .setFontColor('#7f6000')
       .setRanges([statusRange])
