@@ -135,7 +135,7 @@ function archiveMenu66(){
  const dialog=document.getElementById('archive66');
  if(dialog.open)return;
  const held=Roll66.held;
- dialog.innerHTML='<h2>バックアップと復元</h2><p id="cloud67"></p><p id="summary66"></p><button id="save66">JSONを保存</button>'+
+ dialog.innerHTML='<h2>バックアップと復元</h2><p id="cloud67" role="status" style="white-space:pre-line;line-height:1.65;background:#eff6ff;color:#153650;padding:12px;border-radius:10px"></p><p id="summary66"></p><button id="save66">JSONを保存</button>'+
  (held?'<p>復元中は台帳との送受信を停止しています。変更を残す場合は先にJSONを保存してください。</p><button id="exit66">復元を終了し元のデータに戻る</button>':
  '<p>信頼できる端末バックアップ（JSON）を選択してください。現在のデータを残して、復元したコピーを開きます。Google台帳には送信しません。</p><input type="file" id="file66" accept=".json"><button id="latest66">端末の自動控えを確認</button><small>自動控えはロール一覧のみ。削除待ちIDは引き継ぎません。</small>')+
  '<p role="status" id="note66"></p><section id="review66" hidden><div id="changes66"></div><label><input type="checkbox" id="ok66"> 差分を確認しました</label><button id="apply66" disabled>同期を停止して復元</button></section><button id="cancel66">閉じる</button>';
@@ -174,7 +174,7 @@ function archiveMenu66(){
 }
 
 const Backup67=(()=>{
- let state=null,offline=false,running=false;
+ let state=null,offline=false,running=false,lastRenderedWarning='';
  function dayAt(ms){return new Date(ms+9*3600000).toISOString().slice(0,10)}
  function problem(data,now=Date.now()){
   if(!data)return '';
@@ -185,28 +185,41 @@ const Backup67=(()=>{
  function describe(){
   if(Roll66.held)return '復元中のため自動保存の確認を停止しています。';
   const msg=problem(state);
-  return '台帳の自動保存　毎日21時30分（日本時間）／ 通常30日・月末1年。'+(state?state.day+' '+(state.ok?'保存照合済み':'保存失敗'):'')+(msg?'　'+msg:'')+(offline?'　通信できないため最新状況は未確認です。':state?'':'　照合中')+' 未同期の編集は含みません。'
+  const stamp=state?.savedAt?new Date(Date.parse(state.savedAt)+32400000).toISOString().slice(0,16).replace('T',' ').replaceAll('-','/'):'';
+  return (stamp?'最終保存（照合済み）\n'+stamp+' JST':'自動保存　'+(offline||state?'日時未確認':'照合中…'))+
+   (msg?'\n'+msg:'')+(offline?'　通信または応答を確認できず、最新状況は未確認です。':'')+
+   '\n毎日21時30分ごろ（日本時間）\n保管期間　通常30日／月末1年\n台帳に未同期の編集は含みません。'
  }
  async function refresh(){
   if(running||Roll66.blocked()||Roll66.storage.getItem('isLoggedIn')!=='true')return;
-  const prior=problem(state);running=true;
+  running=true;
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
   try{
-   const res=await Roll66.request('https://raw.githubusercontent.com/dapmkpggg3-star/roll-app/roll-status-v67/state.json?t='+Math.floor(Date.now()/300000),{cache:'no-store',referrerPolicy:'no-referrer',credentials:'omit',signal:controller.signal});
+   const res=await Roll66.request('https://script.google.com/macros/s/AKfycbzhkC6DNS26AA0HccekNqwelSW9I47RWpl8LAd-PcJZnbGo6cUNgd4rJUzKgR8Jr8K9bw/exec?t='+Math.floor(Date.now()/300000),{cache:'no-store',referrerPolicy:'no-referrer',credentials:'omit',signal:controller.signal});
    if(!res.ok)throw Error();
    const d=await res.json();
-   if(!/^\d{4}-\d\d-\d\d$/.test(d.day)||typeof d.ok!=='boolean'||d.day>dayAt(Date.now())||new Date(d.day).toISOString().slice(0,10)!==d.day)throw Error();
-   state={day:d.day,ok:d.ok};offline=false;
+   if(typeof d.ok!=='boolean'||typeof d.savedAt!=='string'||new Date(d.savedAt).toISOString()!==d.savedAt||Date.parse(d.savedAt)>Date.now()+60000||(state&&d.savedAt<state.savedAt))throw Error();
+   state={day:dayAt(Date.parse(d.savedAt)),savedAt:d.savedAt,ok:d.ok};offline=false;
   }catch{offline=true}finally{
    clearTimeout(timeout);running=false;
    if(!Roll66.blocked()){
+    const b=document.getElementById('daily68');
+    if(b){
+     const warn=problem(state);
+     b.hidden=false;
+     b.textContent='自動保存 '+(offline?'未確認':warn?'要確認':new Date(Date.parse(state.savedAt)+32400000).toISOString().slice(5,16).replace('T',' ').replace('-','/'));
+     b.title=describe();
+     b.style.color=(offline||warn)?'#924000':'#075d50';
+     b.style.background=(offline||warn)?'#fff3da':'#edf9f5';
+    }
     const el=document.getElementById('cloud67');if(el)el.textContent=describe();
-    if(prior!==problem(state)&&document.getElementById('stands61')&&document.getElementById('main-screen').style.display!=='none')renderRoles()
+    const main=document.getElementById('main-screen');
+    if(lastRenderedWarning!==problem(state)&&document.getElementById('stands61')&&main&&main.style.display!=='none')renderRoles()
    }
   }
  }
  window.addEventListener('online',refresh);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
  setInterval(()=>{if(!document.hidden)refresh()},900000);
- return {problem,refresh,describe,issue:()=>Roll66.held?'':problem(state)}
+ return {problem,refresh,describe,issue:()=>Roll66.held?'':problem(state),markRendered:warning=>{lastRenderedWarning=warning}}
 })();

@@ -33,7 +33,7 @@ window.Roll61 = (() => {
    <strong>${icon('mark')}ロール管理 <small>v68</small></strong>
    <nav>${btn('list',icon('list')+'<span class="desk">ロールステータス</span><span class="phone">一覧</span>')}${btn('board',icon('board')+'組替指示')}${btn('issues',icon('alert')+'要対応<b id="count61"></b>')}${btn('more',icon('more')+'その他')}</nav>
    <div id="who61"></div>${btn('sync','<span id="saved61"></span>'+icon('cloud')+'<span id="sync61" aria-live="polite">同期未確認</span>','state61')}
-   </div><div class="ui61" id="strip65"><span id="syncInfo65" role="status"></span><button data-act="retry" type="button">↻ 同期</button><button id="filter65" data-act="filter65" type="button">径未確認</button><button id="undo65" type="button" data-act="undo65" hidden></button></div><div id="notice61" class="ui61" hidden></div>`);
+   </div><div class="ui61" id="strip65"><span id="syncInfo65" role="status"></span><button id="daily68" data-act="archive66" type="button" hidden></button><button data-act="retry" type="button">↻ 同期</button><button id="filter65" data-act="filter65" type="button">径未確認</button><button id="undo65" type="button" data-act="undo65" hidden></button></div><div id="notice61" class="ui61" hidden></div>`);
   $('who61').append($('operator-select').parentElement);
   const content=main.querySelector('.content'), toolbar=content.querySelector('.search-bar');
   toolbar.insertAdjacentHTML('beforebegin', `<div class="ui61" id="tools61">
@@ -229,7 +229,8 @@ window.Roll61 = (() => {
    if(!groups.has(x.standKey)||x.judgmentKey==='pending')continue;
    add(null,x.standKey,x.judgmentKey==='abnormal'?0:3,getStandRiskReasonFromCuttingAnomaly(x.judgmentKey)+(x.anomalyReason?'・'+x.anomalyReason:''),'改削マスターの判定と実測値を照合','','次回改削前');
   }
-  if(Backup67.issue())add(null,"backup",1,Backup67.issue(),"端末のJSONを保存し、ドライブの当日分と定期実行を確認","","本日中","自動バックアップ");
+  const backupWarning=Backup67.issue();
+  if(backupWarning)add(null,"backup",1,backupWarning,"端末のJSONを保存し、ドライブの当日分と定期実行を確認","","本日中","自動バックアップ");
   return items.sort((a,b)=>a.p-b.p||(a.due||'9999').localeCompare(b.due||'9999')||Number(a.k)-Number(b.k)||a.label.localeCompare(b.label,'ja',{numeric:true}));
  }
  function showIssues63(tasks){
@@ -258,7 +259,7 @@ window.Roll61 = (() => {
   const needs=new Set(tasks.map(t=>t.k));
   $('count61').textContent=tasks.length||'';
   $('stats61').innerHTML=levels63.slice(0,3).map((l,i)=>'<span>'+l+' <b>'+tasks.filter(t=>t.p===i).length+'</b></span>').join('');
-  if(mode==='issues'&&!isWorkshopBoardOpen){showIssues63(tasks);nav();return true}
+  if(mode==='issues'&&!isWorkshopBoardOpen){showIssues63(tasks);nav();Backup67.markRendered?.(tasks.find(t=>t.k==='backup')?.why||'');return true}
   for(const r of visible){
    if(Roll65.filter&&!Roll65.needs(r))continue;
    const k=stand(r);
@@ -284,7 +285,7 @@ window.Roll61 = (() => {
   }).join('')||'<p>該当するロールがありません。 '+btn('reset','条件を解除')+'</p>';
   $('role-count').textContent=(($('only61').checked||watchStandFilter||memoOnlyFilter||statusFilter!=='all'||searchQuery)?'表示 '+total+' / '+roles.length+'件　':'')+(watchStandFilter||memoOnlyFilter||statusFilter!=='all'||searchQuery?'絞り込み中　':'');
   if($('role-count').textContent)$('role-count').insertAdjacentHTML('beforeend',btn('reset','解除'));
-  nav();return true;
+  nav();Backup67.markRendered?.(tasks.find(t=>t.k==='backup')?.why||'');return true;
  }
  function detail(r){
   const d=$('detail61'),k=stand(r);

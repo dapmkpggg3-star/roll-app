@@ -111,7 +111,7 @@ const Roll65=(()=>{
   $('filter65').setAttribute('aria-pressed',String(filter));
   const n=baseline?roles.filter(r=>baseline.get(key(r))!==signature(r)).length+getDeletedRoleIds().length:null;
   const b=$('syncInfo65');
-  b.textContent=(baseline?'台帳 '+baseline.size+'件':'台帳 未照合')+'　'+(n===null?'未送信 未確認':'未送信 '+n+'件')+(receipt?'　最終保存 '+formatLastSyncAt(receipt).slice(5,16):'　保存時刻未確認');
+  b.textContent=(baseline?'台帳 '+baseline.size+'件':'台帳 未照合')+'　'+(n===null?'未送信 未確認':'未送信 '+n+'件')+(receipt?'　台帳書込 '+formatLastSyncAt(receipt).slice(5,16):'　台帳書込日時不明');
   if(Roll66.held)b.textContent='復元中・台帳との送受信停止';b.className=n||!baseline?'waiting':'';
   const u=$('undo65');
   u.hidden=!undo||Date.now()>undo.expires||undo.operator!==getSelectedOperator()?.id;
