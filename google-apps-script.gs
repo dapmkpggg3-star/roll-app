@@ -307,7 +307,7 @@ function doGet(e) {
       const roles = fetchRoles();
       Logger.log('doGet fetch: returning ' + roles.length + ' roles');
       return ContentService
-        .createTextOutput(JSON.stringify({ success: true, roles: roles }))
+        .createTextOutput(JSON.stringify({ success: true, roles: roles, token68:token68_(roles) }))
         .setMimeType(ContentService.MimeType.JSON);
     } catch (error) {
       Logger.log('doGet fetch error: ' + error.toString());
@@ -518,7 +518,7 @@ function doPost(e) {
       logThreeSetFieldsPostDebug(roles);
       Logger.log('doPost save: writing ' + roles.length + ' roles');
 
-      const writtenRoleCount = writeRoles(roles);
+      const writtenRoleCount = writeRoles(roles,payload.expected68,payload.deleted68);
       const debug = buildSaveDebugState(roles.length, writtenRoleCount, 'doPost');
       storeLastSaveDebugState(debug);
 
@@ -2877,7 +2877,7 @@ function buildFieldRollManagementDisplayRow(role, standLabel, roleOrReason) {
   return {
     values: [
       standLabel,
-      roleOrReason,
+      roleOrReason === '改削待ち' && role.status !== '改削待ち' ? '運用枠（状態はI列）' : roleOrReason,
       normalizeTextForSheet(role.name),
       formatRollManagementViewDate(dispatchDate),
       arrivalDate
@@ -4781,15 +4781,13 @@ function decodeRollPhase64_(role) {
   return Object.assign({}, role, {history: history, status: active ? phase.after : role.status});
 }
 
-function writeRoles(roles) {
+function writeChecked68_(roles,expected) {
   roles = roles.map(decodeRollPhase64_);
   const sheet = getSheet();
   const previousRoles = fetchRoles();
   const changedActualRoleNames = getRollHistoryActualChangedRoleNames(previousRoles, roles);
   ensureRolesColumnCapacity(sheet);
-  Logger.log('writeRoles: clearing sheet contents');
-  sheet.clearContents();
-  applyStatusDropdowns(sheet);
+  if(token68_(previousRoles)!==expected)throw Error('再読込が必要');
 
   const sortedRoles = sortRolesByStandRoleForSheet(roles);
   const rows = sortedRoles.map((role, index) => {
@@ -4814,7 +4812,12 @@ function writeRoles(roles) {
       return row.length !== HEADER_VALUES.length;
     });
   Logger.log('ROLL_DEBUG_GAS_WRITE_BEFORE_SET_VALUES values.length=' + values.length + ', expectedColumns=' + HEADER_VALUES.length + ', invalidColumnRows=' + JSON.stringify(invalidColumnRows));
-  sheet.getRange(1, 1, values.length, HEADER_VALUES.length).setValues(values);
+  if(invalidColumnRows.length||rows.length!==roles.length||values.some(row=>row.some(v=>typeof v==='string'&&(v.length>49000||v.startsWith('=')))))throw Error('行の変換に失敗');
+  const n=sheet.getLastRow();
+  if(n!==previousRoles.length+1||sheet.getRange(1,1,n,HEADER_VALUES.length).getFormulas().some(row=>row.some(Boolean)))throw Error('台帳行・数式確認');
+  while(values.length<n)values.push(Array(HEADER_VALUES.length).fill(''));
+  if(token68_(fetchRoles())!==expected)throw Error('書込前の変更検出');
+  sheet.getRange(1,1,values.length,HEADER_VALUES.length).setValues(values);
   applySheetFormatting(sheet, rows.length);
 
   try {
@@ -5584,4 +5587,42 @@ function normalizeStandMasterNumericValue(value) {
 
   const numericValue = Number(value);
   return isFinite(numericValue) ? numericValue : '';
+}
+
+function token68_(rows){
+ return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(rows),Utilities.Charset.UTF_8));
+}
+function assert68_(prev,rows,expected,del){
+ if(!expected||expected!==token68_(prev))throw Error('更新競合・再読込が必要');
+ const ids=new Map(),names=new Set(),removed=new Set((del||[]).map(String));
+ if(!rows.length||rows.length<prev.length-removed.size)throw Error('行不足');
+ for(const r of rows){
+   const key=String(r.id);
+   if(!r.id||!r.name||names.has(r.name)||ids.has(key)||!Array.isArray(r.history))throw Error('個体重複・履歴不足');
+   ids.set(key,r);names.add(r.name)
+ }
+ for(const p of prev){
+   const id=String(p.id),r=ids.get(id);
+   if(!r&&removed.has(id)&&!names.has(p.name))continue;
+   if(!r||!Array.isArray(p.history))throw Error('個体欠落');
+   const signature=h=>JSON.stringify([h.at,h.type,h.roleName,h.before,h.after]);
+   const counts=new Map();
+   for(const h of r.history){const key=signature(h);counts.set(key,(counts.get(key)||0)+1)}
+   for(const h of p.history){const key=signature(h);if(!counts.get(key))throw Error('履歴欠落 '+p.name);counts.set(key,counts.get(key)-1)}
+   const a=Date.parse(p.updatedAt),b=Date.parse(r.updatedAt);
+   if(b<a)throw Error('古い更新 '+p.name);
+   for(const key of ['status','isActiveThreeSet','nextAssemblyPlanned']){
+    if(p[key]===r[key])continue;
+    if(!(b>a))throw Error('更新日時不一致 '+p.name);
+    if(key==='isActiveThreeSet'&&!r.history.some(h=>h.type===key&&Date.parse(h.at)>a&&h.after===(r[key]?'対象':'対象外')))throw Error('運用変更履歴なし '+p.name)
+   }
+ }
+}
+function writeRoles(roles,expected,deleted){
+ const lock=LockService.getScriptLock();lock.waitLock(15000);
+ try{
+ const current=fetchRoles();
+ assert68_(current,roles.map(decodeRollPhase64_),expected,deleted);
+ return writeChecked68_(roles,expected);
+ }finally{try{SpreadsheetApp.flush()}finally{lock.releaseLock()}}
 }

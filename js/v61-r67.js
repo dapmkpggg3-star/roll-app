@@ -30,7 +30,7 @@ window.Roll61 = (() => {
   let lastDate=getTodayDateString();
   setInterval(()=>{if(lastDate!==getTodayDateString()){lastDate=getTodayDateString();resetChecks()}},60000);
   main.insertAdjacentHTML('afterbegin', `<div class="ui61" id="bar61">
-   <strong>${icon('mark')}ロール管理 <small>v67</small></strong>
+   <strong>${icon('mark')}ロール管理 <small>v68</small></strong>
    <nav>${btn('list',icon('list')+'<span class="desk">ロールステータス</span><span class="phone">一覧</span>')}${btn('board',icon('board')+'組替指示')}${btn('issues',icon('alert')+'要対応<b id="count61"></b>')}${btn('more',icon('more')+'その他')}</nav>
    <div id="who61"></div>${btn('sync','<span id="saved61"></span>'+icon('cloud')+'<span id="sync61" aria-live="polite">同期未確認</span>','state61')}
    </div><div class="ui61" id="strip65"><span id="syncInfo65" role="status"></span><button data-act="retry" type="button">↻ 同期</button><button id="filter65" data-act="filter65" type="button">径未確認</button><button id="undo65" type="button" data-act="undo65" hidden></button></div><div id="notice61" class="ui61" hidden></div>`);
@@ -77,7 +77,7 @@ window.Roll61 = (() => {
  function fingerprint(k){
   return JSON.stringify([getSelectedOperator()?.id,activeSize,getTodayDateString(),roles.filter(x=>stand(x)===k).slice().sort(compareRolesByStandRole)]);
  }
- function canCheck(r){
+ function canCheck(r){if(!in68(r))return false;
   if(Roll65.needs(r))return false;
   const k=stand(r);
   return STAND_RISK_STANDS.includes(k) && (r.status===NEW_INSTALLED_STATUS || (+k>=12 && isUsedSpareStatus(r.status))) &&
@@ -208,6 +208,9 @@ window.Roll61 = (() => {
   for(const [k,rows] of groups){
    if(!STAND_RISK_STANDS.includes(k))continue;
    const live=rows.filter(r=>r.status===ONLINE_STATUS);
+   const rotation=review68(k,rows);
+   if(rotation.conflict||rotation.count!==3)add(null,k,2,'運用 '+rotation.summary,rotation.options?'後継候補を確認　'+rotation.options:'組替対象を確認');
+   if(rotation.hold&&rotation.count===3&&cacheCycle69()[k]?.[0]?.blocked)add(null,k,3,'年間試算・交換保留',rotation.hold);
    const usable=rows.filter(r=>r.isActiveThreeSet&&canCheck(r)),online=live[0];
    if(live.length!==1||!online.isActiveThreeSet){
     add(live.length===1?online:null,k,0,live.length>1?'オンライン重複 '+live.map(x=>x.name).join(' / '):online?'オンラインが運用3セット対象外':'オンライン未登録','実機の個体番号と台帳の運用対象を照合','','今すぐ確認');
@@ -277,7 +280,7 @@ window.Roll61 = (() => {
     ${btn('annualFit','予備照合')}
     ${urgent.has(k)?'<em>緊急</em>':''}
     ${btn('standBoard','組替指示へ →','desk')}${btn('fold',icon('down'),'phone')}</div>
-    <div class="grid61">${rows.map(card).join('')}</div></section>`
+    ${panel68(k,all,esc)}<div class="grid61">${rows.map(card).join('')}</div></section>`
   }).join('')||'<p>該当するロールがありません。 '+btn('reset','条件を解除')+'</p>';
   $('role-count').textContent=(($('only61').checked||watchStandFilter||memoOnlyFilter||statusFilter!=='all'||searchQuery)?'表示 '+total+' / '+roles.length+'件　':'')+(watchStandFilter||memoOnlyFilter||statusFilter!=='all'||searchQuery?'絞り込み中　':'');
   if($('role-count').textContent)$('role-count').insertAdjacentHTML('beforeend',btn('reset','解除'));

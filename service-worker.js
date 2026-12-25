@@ -1,5 +1,5 @@
 const root=new URL('./',self.location.href).pathname;
-const name='roll-app-v67-recovery';
+const name='roll-app-v68-rotation';
 const assets=[
   "index.html",
   "css/styles.css?v=20261025-summary-counts",
@@ -7,18 +7,19 @@ const assets=[
   "css/v65.css?v=66",
   "js/recovery67.js?v=67",
   "js/online-safety.js?v=20260805-online-safety",
-  "js/sync-r66.js?v=66",
+  "js/sync-r66.js?v=68",
   "js/csv.js?v=66",
   "js/v65-r66.js?v=66",
-  "js/v61-r67.js?v=67",
+  "js/v61-r67.js?v=68",
   "js/fit62.js?v=62",
-  "js/app-r66.js?v=66"
+  "js/rotation68.js?v=68",
+  "js/app-r66.js?v=68"
 ].map(f=>root+f);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(name);
  await Promise.all(assets.map(async key=>{
   const res=await fetch(key,{cache:'reload'});
-  if(!res.ok||(key===root+'index.html'&&!(await res.clone().text()).includes('js/recovery67.js?v=67')))throw Error('v67 unavailable');
+  if(!res.ok||(key===root+'index.html'&&!(await res.clone().text()).includes('js/rotation68.js?v=68')))throw Error('v68 unavailable');
   await cache.put(key,res)
  }));
  await self.skipWaiting()

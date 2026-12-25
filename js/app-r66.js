@@ -539,6 +539,7 @@ function logRenderStatusDebug(roleList, roleName = RENDER_STATUS_DEBUG_ROLE_NAME
 }
 
 function setRoleFormOpen(isOpen) {
+ if(isOpen){start68();document.getElementById('hint68').textContent='ステータスから自動判定します'}
     const roleForm = document.getElementById('role-form');
     const toggleBtn = document.getElementById('toggleRoleFormBtn');
 
@@ -2806,7 +2807,7 @@ function getOtherActiveThreeSetCount(roleName, currentRoleId = null) {
     return roles.filter(role => {
         return String(role && role.id) !== String(currentRoleId)
             && getStandKey(role && role.name) === standKey
-            && role.isActiveThreeSet === true;
+            && in68(role);
     }).length;
 }
 
@@ -6592,7 +6593,7 @@ async function saveWorkshopBoardAssemblyDue(key) {
     updateWorkshopBoard(roles);
 
     if (typeof saveData === 'function') {
-        const ok = await saveData(roles);
+        const ok = await syncRoles();
         if (!ok) {
             showToast('ブラウザ内に保存しました。スプレッドシート同期は未完了です');
             return;
@@ -7600,6 +7601,7 @@ function addRole() {
     if (!validateOnlineAssignment(roleName, roleStatus)) {
         return;
     }
+    ;[isActiveThreeSet,nextAssemblyPlanned]=decide68(roleName,roleStatus,null,isActiveThreeSet,nextAssemblyPlanned);
     const resolvedThreeSetAssignment = resolveThreeSetAssignmentForSave(roleName, isActiveThreeSet, nextAssemblyPlanned);
     if (!resolvedThreeSetAssignment) return;
     isActiveThreeSet = resolvedThreeSetAssignment.isActiveThreeSet;
@@ -7670,7 +7672,7 @@ function addRole() {
 }
 
 
-function editRole(id) {
+function editRole(id) {start68();
     lastScrollY = window.scrollY;
     const role = roles.find(r => String(r.id) === String(id));
     if (!role) return;
@@ -7798,6 +7800,7 @@ function updateRole() {
         isActiveThreeSet = true;
         nextAssemblyPlanned = false;
     }
+    ;[isActiveThreeSet,nextAssemblyPlanned]=decide68(roleName,roleStatus,editingId,isActiveThreeSet,nextAssemblyPlanned);
     const resolvedThreeSetAssignment = resolveThreeSetAssignmentForSave(roleName, isActiveThreeSet, nextAssemblyPlanned, editingId);
     if (!resolvedThreeSetAssignment) return;
     isActiveThreeSet = resolvedThreeSetAssignment.isActiveThreeSet;
@@ -7901,7 +7904,7 @@ function updateRole() {
     addRoleHistoryEntry(role, 'arrivalDate', '搬入日変更', formatDateForDisplay(beforeArrivalDate), formatDateForDisplay(roleArrivalDate), role.updatedAt);
     addRoleHistoryEntry(role, 'orderExpectedDeliveryDate', '納入予定日変更', formatOrderExpectedDeliveryDateForHistory(beforeOrderExpectedDeliveryDate), formatOrderExpectedDeliveryDateForHistory(roleOrderExpectedDeliveryDate), role.updatedAt);
     addRoleHistoryEntry(role, 'assemblyInstructionDue', '組替指示期限変更', formatAssemblyInstructionDueForHistory(beforeAssemblyInstructionDue), formatAssemblyInstructionDueForHistory(roleAssemblyInstructionDue), role.updatedAt);
-    addRoleHistoryEntry(role, 'isActiveThreeSet', isActiveThreeSet ? '運用3セット指定' : '運用3セット解除', beforeIsActiveThreeSet ? '対象' : '対象外', isActiveThreeSet ? '対象' : '対象外', role.updatedAt);
+    addRoleHistoryEntry(role, 'isActiveThreeSet', isActiveThreeSet ? '運用3セット指定' : valid68.has(roleStatus)?'運用3セット解除':'状態による自動除外', beforeIsActiveThreeSet ? '対象' : '対象外', isActiveThreeSet ? '対象' : '対象外', role.updatedAt);
     addRoleHistoryEntry(role, 'nextAssemblyPlanned', nextAssemblyPlanned ? '次回組み込み予定指定' : '次回組み込み予定解除', beforeNextAssemblyPlanned ? '指定' : '解除', nextAssemblyPlanned ? '指定' : '解除', role.updatedAt, exchangeHistoryOptions);
     if (exchangeContext) {
         addRoleHistoryEntry(role, 'onlineExchange', 'オンライン交代', exchangeContext.oldRole.name, role.name, changedAt, exchangeHistoryOptions);

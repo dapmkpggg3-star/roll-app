@@ -364,7 +364,7 @@ function getSyncDiagnosticCounts(options = {}) {
     const hasRemote = Array.isArray(remoteRoles);
     const mergedRoles = Array.isArray(options.mergedRoles)
         ? options.mergedRoles.map(normalizeRole)
-        : (hasRemote ? mergeRemoteAndLocalRoles(remoteRoles, localRoles) : null);
+        : (hasRemote ? diagnosticMerge68(remoteRoles, localRoles) : null);
 
     return {
         lastSuccessful: getLastSuccessfulSyncCount(),
@@ -815,7 +815,37 @@ function shouldPreferRemoteRole(remoteRole, localRole) {
     return remoteTimestamp > localTimestamp;
 }
 
+// 競合時は送信前に中止。台帳にも端末にも書き込まない。
+function revision68(row) {
+    function canon(x) {
+        if (Array.isArray(x)) return x.map(canon);
+        if (x && typeof x === 'object') return Object.fromEntries(Object.keys(x).sort().map(k => [k,canon(x[k])]));
+        return x;
+    }
+    return JSON.stringify(canon(row));
+}
+function checkBranches68(remote,local) {
+    const a=normalizeRole(remote), b=normalizeRole(local);
+    const reject=()=>{throw new Error(a.name+' は台帳と端末の両方で変更されています。上書きを停止しました。両方の変更内容を確認してください。')};
+    if(a.name!==b.name||String(a.id)!==String(b.id))reject();
+    const count=arr=>{const m=new Map();for(const x of arr){const k=revision68(x);m.set(k,(m.get(k)||0)+1)}return m};
+    const left=count(a.history),right=count(b.history);
+    const more=(l,r)=>Array.from(l).some(([k,v])=>v>(r.get(k)||0));
+    const leftChanged=more(left,right),rightChanged=more(right,left);
+    const time=getRoleUpdatedAtTimestamp(a)-getRoleUpdatedAtTimestamp(b);
+    if ((leftChanged && rightChanged)||(leftChanged && time<=0)||(rightChanged && time>=0))reject();
+    if(!leftChanged&&!rightChanged){
+        const values=r=>[r.status,r.memo,r.currentDiameter,r.coatingStatus,r.workProgress,r.useStartDate,r.useEndDate,r.orderExpectedDeliveryDate,r.assemblyInstructionDue,r.requestSent,r.isActiveThreeSet,r.nextAssemblyPlanned];
+        if(revision68(values(a))!==revision68(values(b)))reject()
+    }
+}
+function diagnosticMerge68(remote,local){
+    try {return mergeRemoteAndLocalRoles(remote,local)}
+    catch(e){if(String(e.message).includes('上書きを停止しました'))return null;throw e}
+}
+
 function mergeRoleVersions(remoteRole, localRole) {
+    checkBranches68(remoteRole,localRole);
     const remoteWins = shouldPreferRemoteRole(remoteRole, localRole);
     const primarySource = remoteWins ? remoteRole : localRole;
     const secondarySource = remoteWins ? localRole : remoteRole;
@@ -1029,7 +1059,8 @@ async function fetchStandMaster() {
     }
 }
 
-async function saveData(roleList = roles) {
+async function saveData(roleList = roles, expected68, deleted68=[]) {
+    if(!expected68)throw Error('同期先の版を確認できません。端末の変更は保持中です。');
     if (!isRemoteConfigured()) {
         return false;
     }
@@ -1072,7 +1103,7 @@ async function saveData(roleList = roles) {
         }
 
         const payload = JSON.stringify({
-            action: 'save',
+            action: 'save',expected68,deleted68,
             roles: rolesToSend.map(toSheet64)
         });
 
@@ -1121,7 +1152,7 @@ async function fetchRemoteRolesForGuard(actionLabel = '同期前データ確認'
     const remoteRoles = data.roles.map(normalizeRole);
     logStatusDebug('REMOTE_STATUS_AFTER_NORMALIZE', remoteRoles);
     setSyncDiagnosticRemoteRoles(remoteRoles);
-    return remoteRoles;
+    remoteRoles.token68=data.token68;return remoteRoles;
 }
 
 function loadRemoteRoles() {
@@ -1133,7 +1164,7 @@ function loadStandMaster() {
 }
 
 function saveRemoteRoles() {
-    return saveData();
+    return syncRoles();
 }
 
 let isSyncing = false;
@@ -1361,7 +1392,7 @@ async function syncRoles(options65={}) {
 
         const submittedSignature = getLocalStorageSyncSignature();
         window.Roll61?.status('同期中…','pending');
-        const ok = await saveData(sortedMergedRoles);
+        const ok = await saveData(sortedMergedRoles,remoteRoles.token68,pendingDeletedRoleIds);
 
         if (ok) {
             setSyncMessage('保存結果を確認しています...');
@@ -1388,6 +1419,7 @@ async function syncRoles(options65={}) {
             if (reportOnlineAssignmentAnomalies(roles, '同期結果').length === 0) {
                 setSyncMessage('スプレッドシートと同期しました。');
             }
+            return true;
         } else {
             setSyncMessage('スプレッドシートと同期できませんでした。ブラウザ内には保存されています。', true);
         }
