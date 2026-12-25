@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-title" content="ロール管理">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" sizes="192x192" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%23667eea' width='192' height='192'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-size='96' fill='white' font-family='Arial'>📋</text></svg>">
-    <title>ロール管理アプリ v68</title>
+    <title>ロール管理アプリ v69</title>
     <link rel="stylesheet" href="css/styles.css?v=20261025-summary-counts">
 <link rel="stylesheet" href="css/v61.css?v=66">
 <link rel="stylesheet" href="css/v65.css?v=66">
@@ -26,6 +26,44 @@
  #main-screen #strip65 #syncInfo65{flex-basis:100%}
  #main-screen #strip65 #daily68{margin-right:auto}
 }
+</style><style>#stands61 .today69,#stands61 .links69,#panel69 .line69,#side69 .line69{display:flex;align-items:center;flex-wrap:wrap;gap:7px;justify-content:space-between}
+#stands61 .today69,#side69 section,#panel69 section{background:white;border:1px solid #d3dfe9;border-radius:12px;padding:12px;margin:10px 0}
+#stands61 .today69 button{flex:1;border:none;border-left:1px solid #d4e0eb;color:#294666;font-size:15px;padding:6px}
+#stands61 .today69 b{color:#095789;font-size:19px}
+#stands61 .links69 button{flex:1;font-size:13px;padding:7px 3px}
+#stands61 .stand61{flex-wrap:wrap;gap:7px}
+#stands61 .stand61>span,#stands61 .stand61 em,#stands61 .flags61 em{color:#516479;background:#eef3f7;border-color:#d6e2ec!important}
+#stands61 .stand61 .amber69{color:#795000;background:#fff1cf}
+#stands61 .stand61 .red69{color:white;background:#b5212c}
+#stands61 .group61:has(.red69){border-left:5px solid #b5212c}
+#stands61 .stand61 button[data-act=star69]{margin:0;font-size:23px;color:#b07a13}
+#stands61 .stand61 button[data-act=sim69]{background:#11395e;color:white;padding:6px 10px;border-radius:7px;font-size:14px}
+#stands61 .g69{font-size:13px;color:#375675;padding:6px 0}
+#stands61 progress,#panel69 progress{width:100%;height:8px;display:block;accent-color:#327db0;margin:4px 0}
+#panel69{width:min(94vw,600px);max-height:86dvh;border:0;border-radius:14px;padding:0 15px 16px;color:#12334d;overflow-wrap:anywhere;margin:auto}
+#panel69::backdrop{background:#0b223b99}
+#panel69 .line69,#side69 .line69{padding:10px 0;border-bottom:1px solid #dce5ee;gap:4px}
+#panel69 .line69:first-child{position:sticky;top:0;background:white;margin-bottom:12px;z-index:1}
+#panel69 .line69>div,#side69 .line69>div{flex:1;min-width:0;overflow-wrap:anywhere}
+#panel69 label,#panel69 small,#side69 small{display:block;color:#4e6377;font-size:13px;margin:6px 0}
+#panel69 input,#panel69 select{width:100%;font-size:16px;padding:8px}
+#panel69 button,#side69 button{font-size:14px;padding:7px 9px;margin:2px 0;min-height:36px}
+.week69{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;margin:12px 0}
+#panel69 .week69 button{padding:5px 0;font-size:13px;background:#edf6ff}
+#panel69 .week69 button:disabled{background:white;color:#63798d}
+#side69{display:none}
+@media(min-width:1280px){#side69{display:block;float:right;width:24%;font-size:14px}#stands61:has(#side69) .group61{width:75%}#stands61:has(#side69){display:flow-root}#stands61 .grid61{gap:8px}#stands61 .roll61{padding:10px}#stands61 .headline strong{font-size:25px}}
+@media(max-width:720px){#stands61 .today69{padding:8px;gap:2px}#stands61 .today69 strong{width:100%}#stands61 .today69 button{padding:3px 0;font-size:12px}#stands61 .today69 b{font-size:16px}#stands61 .links69{gap:4px}#stands61 .links69 button{font-size:12px;min-width:42%}#stands61 .stand61 button{font-size:13px}#stands61 .stand61 small{width:100%}#stands61 .g69{padding:0}}
+#stands61 .roll61:not(.on){border-left-color:#b9cad9}
+#stands61 .roll61 .tag61{background:#edf3f8;color:#354f66}
+#stands61 .roll61.on .tag61{background:#e3f4ee;color:#17634e}
+#stands61 .stand61>small{font-size:13px;color:#455f78}
+#stands61 .stand61>.urgent69{background:#fff0d1;color:#7a4d00}
+#stands61 .stand61 button[data-act=star69]{min-width:35px;min-height:36px}
+#panel69 .line69 button{min-width:54px}
+#stands61 .roll61 .rework-judgment{color:#536678!important;background:#eef3f8!important}
+#stands61 .g69 progress{-webkit-appearance:none;appearance:none;border:0;background:#e3edf6;border-radius:8px;overflow:hidden}
+#stands61 .g69 progress::-webkit-progress-bar{background:#e3edf6}#stands61 .g69 progress::-webkit-progress-value{background:#307db3}
 </style></head>
 <body>
     <div id="app-update-notice" class="app-update-notice" hidden>
@@ -434,8 +472,8 @@
     <script src="js/sync-r66.js?v=68"></script>
 <script src="js/csv.js?v=66"></script>
 <script src="js/v65-r66.js?v=68c"></script>
-<script src="js/v61-r67.js?v=68c"></script>
-<script src="js/fit62.js?v=62"></script>
+<script src="js/v61-r67.js?v=69"></script>
+<script src="js/fit62.js?v=69"></script>
 <style>.rotation68{padding:7px 12px;margin:4px 8px;background:#edf5fb;color:#173755;font:14px/1.7 sans-serif;border-radius:7px;overflow-wrap:anywhere}.rotation68[open]{background:#fff3d7;color:#624108}.rotation68 summary,#manual68 summary{cursor:pointer;font-weight:bold}.rotation68 input{max-width:100%}#hint68{font-weight:bold;color:#075e53}@media(max-width:500px){#sync61{padding-inline:3px!important;font-size:11px!important}}</style>
 <script src="js/rotation68.js?v=68"></script>
 <script src="js/app-r66.js?v=68"></script>

@@ -328,7 +328,7 @@ const panel62=(()=>{
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
  }
 
- return {init,open(k,size){
+ return {init,records69(name,size,date){return dirty?[]:facts.filter(x=>x.day===date&&x.roll===String(name).replace(/^#/,'')&&x.size===size&&x.available===true&&Number.isFinite(x.used)&&x.limit>x.used)},open(k,size){
   $('st').value=k;$('mode').value=k==='17'?'gap':'year';$('state').value='';
   if(size)$('size').value=size;
   $('period').closest('section').hidden=k!=='17';

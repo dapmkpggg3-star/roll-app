@@ -18,6 +18,151 @@ window.Roll61 = (() => {
  };
  const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(name==='more'?3.5:2)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+artwork[name]+'"/></svg>';
  const btn = (a,label,cls='') => '<button type="button" class="'+cls+'" data-act="'+a+'">'+label+'</button>';
+ // v69: the dashboard reads the same normalized records as the editor.
+ const pref69='roll69.preferences',cash69='roll69.expenses';
+ function local69(key,fallback){try{return JSON.parse(Roll66.storage.getItem(key))??fallback}catch{return fallback}}
+ function save69(key,value){
+  if(Roll66.blocked())return false;
+  try{Roll66.storage.setItem(key,JSON.stringify(value));return true}catch{alert('端末に保存できません。空き容量を確認してください。');return false}
+ }
+ function stars69(){const x=local69(pref69,[]);return new Set(Array.isArray(x)?x:[])}
+ const installed69=r=>r.status===NEW_INSTALLED_STATUS||(+stand(r)>=12&&isUsedSpareStatus(r));
+ function meter69(r){
+  const m=getStandMaster(stand(r)),d=Number(r.currentDiameter),h=Number(m?.newDiameter),l=Number(m?.scrapDiameter);
+  if(!d||!l||!(h>l)||Roll65.needs(r)||d>h)return '<div class="g69">径残量　'+(d>h&&h?'基準を確認':'未確認')+'</div>';
+  const p=Math.max(0,Math.round(100*(d-l)/(h-l)));
+  return '<div class="g69"><span>径残量 '+p+'%　</span><small>廃却 '+l+' ／ 新径 '+h+' mm</small><progress max="100" value="'+p+'"></progress></div>'
+ }
+ function outlook69(k,g){
+  const t=getTodayDateString(),on=g.filter(x=>x.status===ONLINE_STATUS),sp=g.filter(installed69),first=(cacheCycle69()[k]||[]).find(x=>x.day>=t),q=review68(k,g);
+  const when=first?getDateDiffDays(t,first.day):null;
+  if(q.conflict||on.length!==1||!in68(on[0])||q.count!==3)return ['amber69','運用指定を確認',''];
+  if(!sp.length)return ['red69','組込予備 0','対象の組込済み予備なし'];
+  if(!sp.some(x=>canCheck(x)&&getStandMaster(k)?.newDiameter>=+x.currentDiameter))return ['amber69','予備要確認','径・組込・溶射を照合'];
+  const stop=(cacheCycle69()[k]||[]).find(x=>x.day>=t&&x.blocked);
+  const flag=stop?'循環保留まで '+getDateDiffDays(t,stop.day)+'日':first?'次回仮交換まで '+when+'日':plan68.length?'次回予定なし':'年間予定未取込';
+  return [first?.blocked&&when<=7?'amber69':'',sp.some(ready)?'照合済 '+activeSize:k==='17'?'図面待ち':'組込候補あり',flag]
+ }
+ function agenda69(){
+  const a=[],t=getTodayDateString();
+  for(const r of roles){
+   const put=(kind,day,title)=>{if(day)a.push({kind,day,title,r})},s=r.status,sent=getRoleDispatchDate(r),back=getRoleArrivalDate(r);
+   if([REWORK_READY_STATUS,REWORKING_STATUS,SPRAYING_STATUS].includes(s))put('搬出',sent,s===REWORK_READY_STATUS?'搬出予定':'搬出記録');
+   if(s===ORDERED_WAITING_STATUS)put('搬入',getRoleOrderExpectedDeliveryDate(r),'納入予定');
+   if([REWORKING_STATUS,SPRAYING_STATUS].includes(s)){
+    if(back&&(!sent||back>=sent))put('搬入',back,'搬入日・要照合');
+    else if(sent&&s===REWORKING_STATUS)put('搬入',getTemporaryInboundPlanDate(sent),'仮搬入')
+   }
+   if(s===NEW_READY_STATUS||isUsedSpareStatus(r))put('組替',normalizeAssemblyInstructionDueDateInput(r.assemblyInstructionDue),'組替指示期限');
+   if(Roll65.needs(r))put('径確認',t,'改削後の径確認')
+  }
+  return a.sort((x,y)=>x.day.localeCompare(y.day))
+ }
+ function audit69(){
+  let a=[];
+  for(const r of roles){
+   const m=getStandMaster(stand(r)),d=Number(r.currentDiameter),b=getRoleArrivalDate(r),s=getRoleDispatchDate(r),put=why=>a.push({r,why});
+   if(d&&+m?.newDiameter&&d>+m.newDiameter)put('新品径を超過');
+   if(d&&+m?.scrapDiameter&&d<=+m.scrapDiameter&&(installed69(r)||r.status===ONLINE_STATUS))put('廃却径以下・現物確認');
+   if(s&&b&&b<s&&[SPRAYING_STATUS,REWORKING_STATUS].includes(r.status))put('前回搬入日が残っていないか確認');
+   if(r.nextAssemblyPlanned&&!in68(r))put('次回組込が運用対象外');
+   if(r.status===ONLINE_STATUS&&(!d||!r.useStartDate))put('オンラインの径・開始日を確認')
+  }
+  for(const k of new Set(roles.map(stand))){
+   const g=roles.filter(r=>stand(r)===k),q=review68(k,g);
+   if(q.conflict||q.count!==3)a.push({r:g[0],why:'運用 '+q.summary})
+  }
+  return a
+ }
+ let tab69='',cal69='',yr69=0,filter69='',size69='',limit69=30;
+ const year69=()=>Number(getTodayDateString().slice(0,4))-(+getTodayDateString().slice(5,7)<4?1:0);
+ function book69(y){const b=local69(cash69,{});return b[y]||{budget:null,items:[]}}
+ const yen69=v=>Number(v).toLocaleString('ja-JP')+'円';
+ function money69(y){
+  const b=book69(y),sum=b.items.reduce((n,i)=>n+i.amount,0);
+  return '<b>'+y+'年度 改削費</b><p>実績 '+(b.items.length?yen69(sum):'未登録')+' ／ 予算 '+(b.budget?yen69(b.budget):'未設定')+'</p>'+(b.budget&&b.items.length?'<progress max="'+b.budget+'" value="'+sum+'"></progress> '+(100*sum/b.budget).toFixed(1)+'%':'')+'<small> この端末のみ・台帳同期／自動保存の対象外</small>'
+ }
+ function changes69(){
+  return roles.flatMap(r=>normalizeRoleHistory(r).filter(e=>e&&e.at&&(e.before!=null||e.after!=null)).map(e=>({r,e}))).sort((a,b)=>Date.parse(b.e.at)-Date.parse(a.e.at))
+ }
+ const row69=(r,title,sub)=>'<div class="line69"><div><b>'+esc(r.name)+'　'+esc(title)+'</b><br><small>'+esc(sub)+'</small></div><button type="button" data-jump69="'+esc(r.id)+'">表示</button></div>';
+ function diff69({r,e}){return row69(r,e.label||e.type,formatUpdatedAt(e.at)+'　'+(e.operator?.name||'担当不明')+'　'+String(e.before??'―')+' → '+String(e.after??'―'))}
+ function top69(){
+  const today=getTodayDateString(),a=agenda69().filter(x=>x.day===today&&x.title!=='搬出記録'),bad=audit69();
+  return '<div class="today69"><strong>今日やること</strong>'+['搬出','搬入','組替','径確認'].map((kind,i)=>btn('today'+i,kind+' <b>'+a.filter(x=>x.kind===kind).length+'</b>')).join('')+'</div><div class="links69">'+btn('cal69','搬入・搬出予定')+btn('cost69','改削費')+btn('diff69','変更履歴')+btn('audit69','自動チェック '+bad.length)+'</div>'
+ }
+ function side69(){
+  const a=agenda69().filter(x=>x.day>=getTodayDateString()&&x.title!=='搬出記録'&&x.kind!=='径確認');
+  return '<aside id="side69"><section><b>直近の予定</b>'+a.slice(0,4).map(x=>row69(x.r,x.day.slice(5),x.title)).join('')+btn('cal69','月表示 →')+'</section><section>'+money69(year69())+btn('cost69','費用明細 →')+'</section><section><b>変更履歴</b>'+changes69().slice(0,3).map(diff69).join('')+btn('diff69','もっと見る')+'</section><section><b>自動チェック</b>'+audit69().slice(0,3).map(x=>row69(x.r,'確認',x.why)).join('')+btn('audit69','全件を見る')+'</section></aside>'
+ }
+ function simulate69(k){
+  const g=roles.filter(r=>stand(r)===k),on=g.filter(r=>r.status===ONLINE_STATUS),pool=g.filter(installed69),t=getTodayDateString(),size=size69||activeSize||'D10';
+  let h='<p>オンライン　'+esc(on.map(r=>r.name).join('・')||'なし')+'</p>'+['D10','D13'].map(s=>btn('try'+s,s,s===size?'primary':'')).join(' ')+ '<p>候補を仮投入した場合。台帳・運用指定は変更しません。</p>';
+  if(on.length!==1||!in68(on[0])||review68(k,g).conflict)return h+'オンライン・運用指定を確認してください。';
+  for(const r of pool){
+   const q=canCheck(r)&&+getStandMaster(k)?.newDiameter>=+r.currentDiameter&&review68(k,g).count===3,drawings=+k>=16,remaining=pool.filter(x=>x!==r&&canCheck(x)),rec=window.FitPanel62?.records69?.(r.name,size,t)||[];
+   const why=!q?'運用3セット・径基準・組込・溶射の確認が必要':drawings?'#16→17 東側図面待ち':size!==activeSize||!ready(r)?'サイズ・連動先・パスラインを照合':'手動照合済み・現場再確認';
+   const future=plan68.filter(e=>e[1]>=t),trial=roles.map(x=>x===r?{...x,status:ONLINE_STATUS,nextAssemblyPlanned:false}:x===on[0]?{...x,status:REWORKING_STATUS,nextAssemblyPlanned:false}:x);
+   const next=q?cycle69(trial,future.map(e=>String(e[0])===k?[e[0],e[1],r.name,'']:e))[k]?.[0]:null;
+   h+='<section><b>'+esc(r.name)+' ／ '+esc(r.status)+'</b><p>'+esc(why)+'</p><p>当日照合表　'+(rec.length?rec.map(x=>esc(x.side)+' No.'+x.no+'（世代'+x.gen+'） 残'+(x.limit-x.used)+'直').join(' ・ '):'残カリバ・直数未確認')+'</p>'+(q?'投入後の他の組込候補 '+remaining.length+'セット（適合別確認）<p>'+(next?esc(next.day+' '+next.text):'年間交換予定なし・未取込')+'</p>':'')+'</section>'
+  }
+  return h+(!pool.length?'<p>組込候補なし</p>':'')+'<small>折損品は復帰日未定。残直は列・世代別の参考値。操業可否は保留。</small><p>'+btn('fit69','予備照合へ')+'</p>'
+ }
+ function open69(tab,k=''){
+  const d=$('panel69'),t=getTodayDateString();tab69=tab;d.dataset.st=k;
+  let title='',h='';
+  if(tab==='sim69'){title='#'+k+'st　折損シミュレーション';h=simulate69(k)}
+  if(tab==='diff69'){title='変更前 → 変更後';const a=changes69();h=a.slice(0,limit69).map(diff69).join('')+(a.length>limit69?btn('next69','さらに30件'):'')}
+  if(tab==='audit69'){title='自動チェック';h=audit69().map(x=>row69(x.r,x.why,'履歴と現物を照合')).join('')||'検出なし'}
+  if(tab==='cost69'){
+   const y=yr69||year69(),b=book69(y);title='改削費 ／ 端末別';
+   h=btn('prev69','前年度')+btn('next69','次年度')+'<section>'+money69(y)+'</section>';
+   if(!Roll66.blocked())h+='<label>年度予算（円）<input id="budget69" type="number" value="'+(b.budget||'')+'"></label>'+btn('budget69','予算登録')+'<section><label>計上日<input type="date" id="day69" value="'+(y===year69()?t:y+'-04-01')+'"></label><label>対象<select id="roll69">'+roles.map(r=>'<option>'+esc(r.name)+'</option>').join('')+'</select></label><label>改削費（円）<input type="number" id="value69"></label>'+btn('post69','この端末に追加','primary')+'</section>';
+   h+=b.items.map((x,i)=>'<p>'+esc(x.day+' '+x.name+' '+yen69(x.amount))+' '+(!Roll66.blocked()?btn('remove69-'+i,'取消'):'')+'</p>').join('')
+  }
+  if(tab==='cal69'){
+   const month=cal69||t.slice(0,7),start=month+'-01',a=agenda69().filter(x=>x.day.startsWith(month)&&(!filter69||x.kind===filter69));
+   title=month.replace('-','年')+'月　予定・実績';
+   h=btn('prev69','前月')+btn('now69','今月')+btn('next69','翌月')+'<div class="week69">'+Array.from('日月火水木金土').map(s=>'<b>'+s+'</b>').join('')+'<i></i>'.repeat(new Date(start).getUTCDay());
+   for(let i=0;i<31;i++){const day=addDaysToDateString(start,i);if(!day.startsWith(month))break;const n=a.filter(x=>x.day===day).length;h+='<button type="button" data-date69="'+day+'" '+(!n?'disabled':'')+'>'+(i+1)+'<br>'+(n?n+'件':'―')+'</button>'}
+   h+='</div>'+a.map(x=>'<div data-schedule69="'+x.day+'">'+row69(x.r,x.day.slice(5),x.title)+'</div>').join('')
+  }
+  if(tab.startsWith('today')){
+   const kind=['搬出','搬入','組替','径確認'][+tab.slice(-1)];title='本日の'+kind;
+   h=agenda69().filter(x=>x.day===t&&x.kind===kind&&x.title!=='搬出記録').map(x=>row69(x.r,x.title,x.r.status)).join('')||'該当なし'
+  }
+  d.innerHTML='<div class="line69"><strong>'+esc(title)+'</strong>'+btn('close69','閉じる')+'</div>'+(h||'該当なし');
+  if(!d.open)d.showModal();d.scrollTop=0
+ }
+ function action69(a,k){
+  const d=$('panel69'),key=d.dataset.st;
+  if(a==='star69'){let set=stars69();set.has(k)?set.delete(k):set.add(k);if(save69(pref69,[...set]))renderRoles();return true}
+  if(['sim69','cal69','audit69','cost69','diff69','today0','today1','today2','today3'].includes(a)){cal69='';yr69=0;limit69=30;size69='';open69(a,k);return true}
+  if(a==='close69'){d.close();return true}
+  if(a==='fit69'){d.close();window.FitPanel62?.open(key,size69||activeSize||'D10');return true}
+  if(a==='tryD10'||a==='tryD13'){size69=a.slice(3);open69(tab69,key);return true}
+  if(['prev69','next69','now69'].includes(a)){
+   const n=a==='prev69'?-1:1;
+   if(tab69==='diff69')limit69+=30;
+   if(tab69==='cost69')yr69=(yr69||year69())+n;
+   if(tab69==='cal69'){let date=new Date((cal69||getTodayDateString().slice(0,7))+'-01');date.setUTCMonth(date.getUTCMonth()+n);cal69=a==='now69'?'':date.toISOString().slice(0,7)}
+   open69(tab69,key);return true
+  }
+  if(a==='budget69'||a==='post69'||a.startsWith('remove69-')){
+   if(Roll66.blocked())return true;
+   const y=yr69||year69(),b=book69(y),all=local69(cash69,{});
+   if(a.startsWith('remove69-')){if(!confirm('この端末の費用明細を取り消しますか？'))return true;b.items.splice(+a.split('-')[1],1)}
+   else{
+    const amount=+$(a==='budget69'?'budget69':'value69').value;
+    if(!Number.isSafeInteger(amount)||amount<1||amount>1e11){alert('金額を円単位の正の整数で入力してください');return true}
+    if(a==='budget69')b.budget=amount;
+    else{const day=$('day69').value,name=$('roll69').value;if(!day||!name||day<y+'-04-01'||day>=(y+1)+'-04-01'||b.items.some(x=>x.name===name&&x.day===day)){alert('年度・日付・同日重複を確認してください');return true}b.items.push({name,day,amount})}
+   }
+   all[y]=b;if(save69(cash69,all)){renderRoles();open69('cost69')}return true
+  }
+  return false
+ }
+
  function boot(){
   const main=$('main-screen');
   if(!main || $('bar61'))return;
@@ -30,7 +175,7 @@ window.Roll61 = (() => {
   let lastDate=getTodayDateString();
   setInterval(()=>{if(lastDate!==getTodayDateString()){lastDate=getTodayDateString();resetChecks()}},60000);
   main.insertAdjacentHTML('afterbegin', `<div class="ui61" id="bar61">
-   <strong>${icon('mark')}ロール管理 <small>v68</small></strong>
+   <strong>${icon('mark')}ロール管理 <small>v69</small></strong>
    <nav>${btn('list',icon('list')+'<span class="desk">ロールステータス</span><span class="phone">一覧</span>')}${btn('board',icon('board')+'組替指示')}${btn('issues',icon('alert')+'要対応<b id="count61"></b>')}${btn('more',icon('more')+'その他')}</nav>
    <div id="who61"></div>${btn('sync','<span id="saved61"></span>'+icon('cloud')+'<span id="sync61" aria-live="polite">同期未確認</span>','state61')}
    </div><div class="ui61" id="strip65"><span id="syncInfo65" role="status"></span><button id="daily68" data-act="archive66" type="button" hidden></button><button data-act="retry" type="button">↻ 同期</button><button id="filter65" data-act="filter65" type="button">径未確認</button><button id="undo65" type="button" data-act="undo65" hidden></button></div><div id="notice61" class="ui61" hidden></div>`);
@@ -58,7 +203,13 @@ window.Roll61 = (() => {
   $('only61').onchange=()=>{renderRoles();window.scrollTo(0,0)};
   $('size61').onchange=e=>{activeSize=e.target.value;resetChecks()};
   $('operator-select').addEventListener('change',resetChecks);
+  main.insertAdjacentHTML('beforeend','<dialog class="ui61" id="panel69"></dialog>');
   main.addEventListener('click',click);
+  main.addEventListener('click',e=>{
+   const jump=e.target.closest('[data-jump69]'),date=e.target.closest('[data-date69]');
+   if(date)$('panel69').querySelector('[data-schedule69="'+date.dataset.date69+'"]')?.scrollIntoView({block:'center'});
+   if(jump){const id=jump.dataset.jump69;$('panel69').close();home();showRow(id);$('role-'+id)?.scrollIntoView({block:'center'})}
+  });
   main.addEventListener('change',e=>{
    if(e.target.id==='status-filter'||e.target.id==='memo-only-filter') $('tools61').classList.add('unfold');
   });
@@ -145,7 +296,7 @@ window.Roll61 = (() => {
   return `<article id="role-${esc(id)}" data-id="${esc(id)}" class="roll61 ${tone} ${opened?'expanded':''}">
     <div class="headline"><span class="tag61">● ${esc(label)}</span><strong>${esc(number)}</strong>${Roll65.button(r)}
     <button type="button" data-act="expand" aria-label="${esc(number)}の詳細" aria-expanded="${opened}" class="phone">${icon('down')}</button></div>
-    <div class="flags61">${fit?btn('detail',fit,ok?'good':''):''}${getRemainingDiameterHtml(r)}${getReworkJudgmentHtml(r)}
+    ${meter69(r)}<div class="flags61">${fit?btn('detail',fit,ok?'good':''):''}${getRemainingDiameterHtml(r)}${getReworkJudgmentHtml(r)}
     ${coating?.isWarning?'<em>溶射搬出必要</em>':''}${progress.isIncomplete?'<em>作業依頼中</em>':''}${late?'<em>仮搬入超過</em>':''}${soon?'<em>組替期限注意</em>':''}</div>
     <div class="info61">${details}</div>
     ${r.status===REWORK_READY_STATUS?'<details class="work61" '+(opened?'open':'')+'><summary>作業依頼進捗</summary>'+getWorkProgressHtml(r)+btn('request',esc(WORK_REQUEST_ACTION_LABEL))+'</details>':''}
@@ -268,21 +419,22 @@ window.Roll61 = (() => {
    groups.get(k).push(r);
   }
   let total=0;
-  $('stands61').innerHTML=[...groups].map(([k,rows])=>{
+  const stars=stars69();
+  const content69=[...groups].sort(([a],[b])=>Number(stars.has(b))-Number(stars.has(a))).map(([k,rows])=>{
    total+=rows.length;
    if(sortOption==='name')rows.sort((a,b)=>meta(a)[2]-meta(b)[2]);
    const all=roles.filter(r=>stand(r)===k), count=all.filter(ready).length;
    const diag=window.RollOnlineSafety.diagnoseStandOnlineState(roles,k);
    const online=diag.onlineCount;
    const state=online!==1?(online?'オンライン重複':'オンラインなし'):diag.threeSetOnlineState==='outside'?'オンラインが運用対象外':count?'✓ '+activeSize+' 即投入可能 '+count+'セット':all.some(canCheck)?'適合未確認・即投入判定保留':'即投入可能な予備なし';
-   const collapsed=folded.has(k);
+   const collapsed=folded.has(k),[color69,label69,reason69]=outlook69(k,all);
    return `<section data-k="${esc(k)}" class="group61 ${collapsed?'folded':''}">
-    <div class="stand61">${btn('fold','#'+esc(k)+'st')}<span class="${count?'good':online===1&&all.some(canCheck)?'hold':'alarm'}">${esc(state)}</span>
-    ${btn('annualFit','予備照合')}
-    ${urgent.has(k)?'<em>緊急</em>':''}
+    <div class="stand61">${btn('fold','#'+esc(k)+'st')}${btn('star69',stars.has(k)?'★':'☆')}<span class="${color69}">${esc(label69)}</span>
+    <small>${esc(reason69)}</small>${urgent.has(k)?'<span class="urgent69">要対応</span>':''}${btn('sim69','折損シミュレーション')}${btn('annualFit','予備照合')}
     ${btn('standBoard','組替指示へ →','desk')}${btn('fold',icon('down'),'phone')}</div>
     ${panel68(k,all,esc)}<div class="grid61">${rows.map(card).join('')}</div></section>`
   }).join('')||'<p>該当するロールがありません。 '+btn('reset','条件を解除')+'</p>';
+  $('stands61').innerHTML=(isWorkshopBoardOpen||mode==='more'?'':top69()+side69())+content69;
   $('role-count').textContent=(($('only61').checked||watchStandFilter||memoOnlyFilter||statusFilter!=='all'||searchQuery)?'表示 '+total+' / '+roles.length+'件　':'')+(watchStandFilter||memoOnlyFilter||statusFilter!=='all'||searchQuery?'絞り込み中　':'');
   if($('role-count').textContent)$('role-count').insertAdjacentHTML('beforeend',btn('reset','解除'));
   nav();Backup67.markRendered?.(tasks.find(t=>t.k==='backup')?.why||'');return true;
@@ -332,6 +484,7 @@ window.Roll61 = (() => {
   }
   const action=b.dataset.act,d=$('detail61'),section=b.closest('[data-k]'),key=section?.dataset.k;
   const id=b.closest('[data-id]')?.dataset.id,r=roles.find(x=>String(x.id)===id);
+  if(action69(action,key))return;
   if(action==='archive66'||(Roll66.blocked()&&['retry','sync'].includes(action))){archiveMenu66();return}
   switch(action){
    case 'reset':resetList();break;
@@ -395,5 +548,5 @@ window.Roll61 = (() => {
    if(!$('role-'+id)){$('only61').checked=false;setSummaryFilter('all')}
    else {$('role-'+id).closest('.group61')?.classList.remove('folded');$('role-'+id).classList.add('expanded');$('role-'+id).querySelector('[data-act=expand]')?.setAttribute('aria-expanded','true')}
  }
- return {canCheck,showRow,boot,draw,ready,local,fail,message,status,nav,clear(){Roll65.filter=false;mode='';lane63='all';stand63='';pending62=[];window.FitPanel62?.reset();if(!$('bar61'))return;checks.clear();expanded.clear();folded.clear();activeSize='';saved=false;status('同期未確認');$('notice61').hidden=true;$('size61').value='';$('detail61').close()}};
+ return {canCheck,showRow,boot,draw,ready,local,fail,message,status,nav,clear(){$('panel69')?.close();Roll65.filter=false;mode='';lane63='all';stand63='';pending62=[];window.FitPanel62?.reset();if(!$('bar61'))return;checks.clear();expanded.clear();folded.clear();activeSize='';saved=false;status('同期未確認');$('notice61').hidden=true;$('size61').value='';$('detail61').close()}};
 })();
