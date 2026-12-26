@@ -175,10 +175,20 @@ window.Roll61 = (() => {
   let lastDate=getTodayDateString();
   setInterval(()=>{if(lastDate!==getTodayDateString()){lastDate=getTodayDateString();resetChecks()}},60000);
   main.insertAdjacentHTML('afterbegin', `<div class="ui61" id="bar61">
-   <strong>${icon('mark')}ロール管理 <small>v69</small></strong>
-   <nav>${btn('list',icon('list')+'<span class="desk">ロールステータス</span><span class="phone">一覧</span>')}${btn('board',icon('board')+'組替指示')}${btn('issues',icon('alert')+'要対応<b id="count61"></b>')}${btn('more',icon('more')+'その他')}</nav>
+   <strong role="button" tabindex="0" title="ページの先頭へ" aria-label="ロール管理・ページの先頭へ">${icon('mark')}ロール管理 <small>v69.1</small></strong>
+   <nav>${btn('list',icon('list')+'<span class="desk">ロールステータス</span><span class="phone">一覧</span>')}${btn('board',icon('board')+'組替指示')}${btn('issues',icon('alert')+'要対応<b id="count61"></b>')}${btn('more',icon('more')+'その他')}<button class="move69" type="button" data-dir="up" aria-label="ページ上部へ移動"><span>↑</span>上へ</button><button class="move69" type="button" data-dir="down" aria-label="ページ下部へ移動"><span>↓</span>下へ</button></nav>
    <div id="who61"></div>${btn('sync','<span id="saved61"></span>'+icon('cloud')+'<span id="sync61" aria-live="polite">同期未確認</span>','state61')}
    </div><div class="ui61" id="strip65"><span id="syncInfo65" role="status"></span><button id="daily68" data-act="archive66" type="button" hidden></button><button data-act="retry" type="button">↻ 同期</button><button id="filter65" data-act="filter65" type="button">径未確認</button><button id="undo65" type="button" data-act="undo65" hidden></button></div><div id="notice61" class="ui61" hidden></div>`);
+  const bar=$('bar61'),brand=bar.querySelector('strong');
+  function move(down=false){
+   window.scrollTo({top:down?document.scrollingElement.scrollHeight:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  }
+  bar.addEventListener('click',e=>{
+   const dir=e.target.closest('.move69')?.dataset.dir;
+   if(dir)move(dir==='down');
+   else if(e.target===bar||brand.contains(e.target))move()
+  });
+  brand.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();move()}});
   $('who61').append($('operator-select').parentElement);
   const content=main.querySelector('.content'), toolbar=content.querySelector('.search-bar');
   toolbar.insertAdjacentHTML('beforebegin', `<div class="ui61" id="tools61">
@@ -222,7 +232,7 @@ window.Roll61 = (() => {
   const main=$('main-screen');
   main.classList.toggle('issues63',mode==='issues'&&!isWorkshopBoardOpen);
   main.classList.toggle('more61',mode==='more');
-  for(const b of $('bar61').querySelectorAll('nav button')) b.setAttribute('aria-pressed',String(b.dataset.act===(isWorkshopBoardOpen?'board':mode==='more'?'more':mode==='issues'?'issues':'list')));
+  for(const b of $('bar61').querySelectorAll('nav button[data-act]')) b.setAttribute('aria-pressed',String(b.dataset.act===(isWorkshopBoardOpen?'board':mode==='more'?'more':mode==='issues'?'issues':'list')));
  }
  function resetChecks(){checks.clear();renderRoles()}
  function fingerprint(k){
@@ -281,7 +291,7 @@ window.Roll61 = (() => {
   const soon=r.status===NEW_READY_STATUS && due && due<=addDaysToDateString(today,3);
   return [soon,late];
  }
- function card(r){
+ function card(r,openWork){
   const [label,tone]=meta(r),id=String(r.id), k=stand(r), opened=expanded.has(id);
   const coating=getCoatingStatusDisplay(r), progress=getWorkProgressState(r);
   const [soon,late]=deadlines(r), ok=ready(r);
@@ -299,7 +309,7 @@ window.Roll61 = (() => {
     ${meter69(r)}<div class="flags61">${fit?btn('detail',fit,ok?'good':''):''}${getRemainingDiameterHtml(r)}${getReworkJudgmentHtml(r)}
     ${coating?.isWarning?'<em>溶射搬出必要</em>':''}${progress.isIncomplete?'<em>作業依頼中</em>':''}${late?'<em>仮搬入超過</em>':''}${soon?'<em>組替期限注意</em>':''}</div>
     <div class="info61">${details}</div>
-    ${r.status===REWORK_READY_STATUS?'<details class="work61" '+(opened?'open':'')+'><summary>作業依頼進捗</summary>'+getWorkProgressHtml(r)+btn('request',esc(WORK_REQUEST_ACTION_LABEL))+'</details>':''}
+    ${r.status===REWORK_READY_STATUS?'<details class="work61" '+(openWork.has(id)?'open':'')+'><summary>作業依頼進捗　'+getWorkProgressCompletedCount(r)+'/'+WORK_PROGRESS_STEPS.length+'</summary>'+getWorkProgressHtml(r)+btn('request',esc(WORK_REQUEST_ACTION_LABEL))+'</details>':''}
     <footer>${btn('edit',icon('edit')+'<span class="desk">編集</span><span class="phone">ステータス変更</span>','primary')}${btn('history',icon('clock')+'履歴')}<button type="button" data-act="detail" aria-label="その他の操作">${icon('more')}</button></footer>
    </article>`;
  }
@@ -420,6 +430,8 @@ window.Roll61 = (() => {
   }
   let total=0;
   const stars=stars69();
+  // Only preserve progress sections the operator explicitly left open.
+  const openWork=new Set(Array.from($('stands61').querySelectorAll('.work61[open]'),el=>el.closest('article').dataset.id));
   const content69=[...groups].sort(([a],[b])=>Number(stars.has(b))-Number(stars.has(a))).map(([k,rows])=>{
    total+=rows.length;
    if(sortOption==='name')rows.sort((a,b)=>meta(a)[2]-meta(b)[2]);
@@ -432,7 +444,7 @@ window.Roll61 = (() => {
     <div class="stand61">${btn('fold','#'+esc(k)+'st')}${btn('star69',stars.has(k)?'★':'☆')}<span class="${color69}">${esc(label69)}</span>
     <small>${esc(reason69)}</small>${urgent.has(k)?'<span class="urgent69">要対応</span>':''}${btn('sim69','折損シミュレーション')}${btn('annualFit','予備照合')}
     ${btn('standBoard','組替指示へ →','desk')}${btn('fold',icon('down'),'phone')}</div>
-    ${panel68(k,all,esc)}<div class="grid61">${rows.map(card).join('')}</div></section>`
+    ${panel68(k,all,esc)}<div class="grid61">${rows.map(r=>card(r,openWork)).join('')}</div></section>`
   }).join('')||'<p>該当するロールがありません。 '+btn('reset','条件を解除')+'</p>';
   $('stands61').innerHTML=(isWorkshopBoardOpen||mode==='more'?'':top69()+side69())+content69;
   $('role-count').textContent=(($('only61').checked||watchStandFilter||memoOnlyFilter||statusFilter!=='all'||searchQuery)?'表示 '+total+' / '+roles.length+'件　':'')+(watchStandFilter||memoOnlyFilter||statusFilter!=='all'||searchQuery?'絞り込み中　':'');
@@ -525,7 +537,7 @@ window.Roll61 = (() => {
    case 'tools':$('tools61').classList.toggle('unfold');break;
    case 'filter':$('main-screen').classList.toggle('filter61');break;
    case 'fold':folded.has(key)?folded.delete(key):folded.add(key);section.classList.toggle('folded',folded.has(key));break;
-   case 'expand':expanded.has(id)?expanded.delete(id):expanded.add(id);b.closest('article').classList.toggle('expanded',expanded.has(id));b.setAttribute('aria-expanded',String(expanded.has(id)));break;
+   case 'expand':if(expanded.has(id))b.closest('article').querySelector('.work61')?.removeAttribute('open');expanded.has(id)?expanded.delete(id):expanded.add(id);b.closest('article').classList.toggle('expanded',expanded.has(id));b.setAttribute('aria-expanded',String(expanded.has(id)));break;
    case 'edit':if(r){mode='';nav();editRole(id);$('role-form').scrollIntoView({block:'start'})}break;
    case 'history':if(r)showHistory(id);break;
    case 'request':if(r)requestWork(id);break;

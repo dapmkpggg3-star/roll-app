@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-title" content="ロール管理">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" sizes="192x192" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%23667eea' width='192' height='192'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-size='96' fill='white' font-family='Arial'>📋</text></svg>">
-    <title>ロール管理アプリ v69</title>
+    <title>ロール管理アプリ v69.1</title>
     <link rel="stylesheet" href="css/styles.css?v=20261025-summary-counts">
 <link rel="stylesheet" href="css/v61.css?v=66">
 <link rel="stylesheet" href="css/v65.css?v=66">
@@ -64,6 +64,18 @@
 #stands61 .roll61 .rework-judgment{color:#536678!important;background:#eef3f8!important}
 #stands61 .g69 progress{-webkit-appearance:none;appearance:none;border:0;background:#e3edf6;border-radius:8px;overflow:hidden}
 #stands61 .g69 progress::-webkit-progress-bar{background:#e3edf6}#stands61 .g69 progress::-webkit-progress-value{background:#307db3}
+</style><style>
+#bar61>strong{cursor:pointer;touch-action:manipulation}
+#main-screen #bar61 nav .move69{font-size:13px;gap:3px;padding:0 8px;min-width:44px;border-left:1px solid #ffffff29}
+.move69 span{font:700 20px/1.1 system-ui}
+#main-screen .work61 summary{padding:7px 0}
+#main-screen .work61:not([open])>:not(summary),#main-screen .work61 .work-progress-summary{display:none!important}
+@media(max-width:960px){
+ #main-screen #bar61 nav button{width:auto;flex:1;min-width:0;padding:0;font-size:clamp(11px,3vw,13px)}
+ #main-screen #bar61 nav .move69{flex:0 0 44px;padding:0;background:#edf5fb;color:#0d4267;border-left:1px solid #dbe5ee;font-size:12px}
+ #main-screen #bar61 nav .move69 span{height:23px}
+}
+@media(min-width:961px) and (max-width:1180px){#main-screen #bar61 nav .move69{flex-direction:column;padding:0;gap:0;font-size:12px}}
 </style></head>
 <body>
     <div id="app-update-notice" class="app-update-notice" hidden>
@@ -472,7 +484,7 @@
     <script src="js/sync-r66.js?v=68"></script>
 <script src="js/csv.js?v=66"></script>
 <script src="js/v65-r66.js?v=68c"></script>
-<script src="js/v61-r67.js?v=69"></script>
+<script src="js/v61-r67.js?v=69.1"></script>
 <script src="js/fit62.js?v=69"></script>
 <style>.rotation68{padding:7px 12px;margin:4px 8px;background:#edf5fb;color:#173755;font:14px/1.7 sans-serif;border-radius:7px;overflow-wrap:anywhere}.rotation68[open]{background:#fff3d7;color:#624108}.rotation68 summary,#manual68 summary{cursor:pointer;font-weight:bold}.rotation68 input{max-width:100%}#hint68{font-weight:bold;color:#075e53}@media(max-width:500px){#sync61{padding-inline:3px!important;font-size:11px!important}}</style>
 <script src="js/rotation68.js?v=68"></script>
